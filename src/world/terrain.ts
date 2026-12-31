@@ -50,20 +50,20 @@ export const waterLevel = (tide: number, spring: boolean) => -1.1 + tide * 1.5 +
 
 const C = (h: number) => new T.Color(h)
 const col = {
-  grass: C(0x86b561),
-  grass2: C(0x79a957),
-  dike: C(0x8fbb62),
-  crest: C(0xcdbf9a),
-  sand: C(0xdcc993),
-  mud: C(0x8d8068),
-  wet: C(0x6f6b60),
-  stone: C(0xb9b3a6),
-  gravel: C(0xa7a79f),
-  plaza: C(0xd8cdb4),
-  forest: C(0x5f8f4e),
-  forest2: C(0x4c7743),
-  dirt: C(0xa58d68),
-  yard: C(0xc9bfa8),
+  grass: C(0x547c51),
+  grass2: C(0x466a4d),
+  dike: C(0x668958),
+  crest: C(0xa19475),
+  sand: C(0xbeb18d),
+  mud: C(0x6d665b),
+  wet: C(0x494f51),
+  stone: C(0x83827c),
+  gravel: C(0x777977),
+  plaza: C(0x837e74),
+  forest: C(0x3b5e44),
+  forest2: C(0x2e4d3a),
+  dirt: C(0x786753),
+  yard: C(0x797469),
 }
 const inRect = (x: number, z: number, r: number[]) => x > r[0] && x < r[1] && z > r[2] && z < r[3]
 export const AREAS = {
@@ -84,8 +84,8 @@ export function groundColor(x: number, z: number, out: T.Color) {
     return out.copy(col.dike).lerp(col.grass2, n * 0.6)
   }
   if (inRect(x, z, AREAS.scrap)) return out.copy(col.dirt).multiplyScalar(0.9 + n * 0.16)
-  if (z > 48) return out.copy(col.forest).lerp(col.forest2, smooth((z - 48) / 25) * (0.4 + n * 0.6))
-  return out.copy(col.grass).lerp(col.grass2, n)
+  if (z > 48) return out.copy(col.forest).lerp(col.forest2, smooth((z - 48) / 25) * (0.4 + n * 0.6)).multiplyScalar(0.94 + hash(x, z) * 0.12)
+  return out.copy(col.grass).lerp(col.grass2, n).multiplyScalar(0.95 + hash(x, z) * 0.1)
 }
 
 /** Flach schattierte Bodenfläche im 3-m-Raster. */

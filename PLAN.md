@@ -3,18 +3,20 @@
 80er-Mystery-Abenteuer im Browser. Eigene Welt: Deichhaven, Sommer 1987.
 Technik: Three.js + Vite + TypeScript, keine Engine, statisch deploybar (GitHub Pages).
 
-## Aus dem Repo `3d-lab` übernommen (`src/lab/`)
+## Grafik: eigener Stil „Sturmlicht“
 
-| Baustein | Verwendung im Spiel |
-| --- | --- |
-| Gebäude-Generator (20 Typen, Paletten, Varianten) | Rathaus, Café, Bäckerei, Post, Buchladen, Apotheke, Schule, Feuerwache, Kapelle, Wohn- und Fischerhäuser, Lagerhaus, Bootshaus, Werkstatt, Scheune, Mühle, Turm |
-| Pflanzen (Kiefer, Birke, Eiche, Strauch, Schilf, Blumen, Felsen …) | Wald „Krähenholz“, Gärten, Deich, Watt |
-| Requisiten (Bank, Laterne, Zaun, Steg, Fass, Schild, Marktstand, Karren) | Stadtkern, Hafen |
-| Figuren (`outfit`) und Ruderboot (`skiff`) | Kinder, Bewohner, Schatten, Hafenboote |
-| Bauklassen `Joinery`/`Forms` | Alles Fehlende im selben Stil |
+Die erste Fassung nutzte Modelle aus dem Repo `3d-lab`. Sie wurden vollständig ersetzt;
+alles Sichtbare ist jetzt für dieses Spiel gebaut.
 
-Selbst nachgebaut (gleicher Stil): BMX-Räder, Svenjas Kleinwagen, Baumhaus, Horchstation
-(Bunker, Mast, Schüsseln), Schrott, Maschendrahtzaun, Pfahlkreis, Telefonzelle, Deich/Watt-Gelände.
+- **Stimmung:** verhangener Tag mit tiefem Streiflicht, lange Dämmerung, Nacht aus kaltem Mondlicht
+  und warmen Laternen. Bodennebel, dunkle Bildränder, feines Korn.
+- **Häuser** (`src/world/houses.ts`): schiefe Backsteinhäuser mit Treppengiebeln, Reetdachkaten,
+  geteerte Schuppen, Kapelle, Mühle, Ausguck mit Suchlicht. Fenster leuchten nachts.
+- **Pflanzen** (`src/world/flora.ts`): vom Westwind gebeugte Kiefern, knorrige Eichen, fahle Birken.
+- **Figuren** (`src/entities/figure.ts`): Kinder in Regenjacken, Schatten als lange, armige Gestalten.
+- **Licht** (`src/gfx/materials.ts`): Laternen, Schaufenster und Taschenlampe werden als günstige
+  Lichtpunkte direkt im Shader gerechnet, damit es auch auf Handys läuft.
+- **Drüben:** dieselbe Stadt, fahl und farblos, alle Lichter tot.
 
 ## Module
 

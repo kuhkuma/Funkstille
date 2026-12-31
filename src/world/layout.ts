@@ -1,5 +1,5 @@
-import type { Kind } from '../lab/core/contracts'
-import { random } from '../lab/core/contracts'
+import { random } from '../gfx/mesh'
+import type { HouseKind as Kind } from './houses'
 import type { CharId, WorldId } from '../core/types'
 import { AREAS, BOUNDS, MOUND, QUAY, WATT_Z, type Road } from './terrain'
 
@@ -48,12 +48,12 @@ export const LOTS: Lot[] = [
   { id: 'schrotthuette', kind: 'workshop', x: 143, z: 101, yaw: -H, variant: 2 },
 ]
 
-const ASPHALT = 0x777a80,
-  PATH = 0xbda67c,
-  CONCRETE = 0xb4b1a8
+const ASPHALT = 0x3d4149,
+  PATH = 0x8b7c63,
+  CONCRETE = 0x85857c
 export const ROADS: Road[] = [
-  { pts: [[-17, 0], [17, 0]], w: 30, color: 0xd8cdb4 },
-  { pts: [[80, -5], [122, -5]], w: 18, color: 0xc9bfa8 },
+  { pts: [[-17, 0], [17, 0]], w: 30, color: 0x7c766d },
+  { pts: [[80, -5], [122, -5]], w: 18, color: 0x726d63 },
   { pts: [[-150, 0], [-18, 0]], w: 6, color: ASPHALT },
   { pts: [[18, 0], [150, 0]], w: 6, color: ASPHALT },
   { pts: [[0, -52], [0, -16.5]], w: 6, color: ASPHALT },
@@ -62,9 +62,9 @@ export const ROADS: Road[] = [
   { pts: [[-110, 0], [-110, -52], [-112, -86]], w: 5, color: ASPHALT },
   { pts: [[120, 0], [120, 40], [98, 62], [98, 89], [104, 89]], w: 4, color: PATH },
   { pts: [[0, 48], [-6, 70], [-18, 92], [-26, 101], [-33, 102.5]], w: 3, color: PATH },
-  { pts: [[0, -52], [0, -70], [8, -90], [20, -128]], w: 2.6, color: 0xb5a888 },
+  { pts: [[0, -52], [0, -70], [8, -90], [20, -128]], w: 2.6, color: 0x867c65 },
   { pts: [[130, -52], [130, -90]], w: 3.5, color: CONCRETE },
-  { pts: [[-172, -70], [172, -70]], w: 2.6, color: 0xcdbf9a },
+  { pts: [[-172, -70], [172, -70]], w: 2.6, color: 0x988b6e },
   { pts: [[100, 0], [100, -10]], w: 3, color: PATH },
   { pts: [[-60, -3], [-60, -7.5]], w: 2, color: PATH },
 ]

@@ -1,10 +1,9 @@
 import * as T from 'three'
-import { buildBuilding, makeRecipe } from '../lab/assets/buildings'
-import { plant, isNatural, type PlantKind } from '../lab/assets/nature'
-import { prop, type PropKind } from '../lab/assets/props'
-import { skiff } from '../lab/figures'
+import { lit } from '../gfx/materials'
 import type { Save, WorldId } from '../core/types'
 import { Colliders } from './collide'
+import { flora, isFlora, leans } from './flora'
+import { house } from './houses'
 import { BEACONS, DISHES, FENCES, HIDES, LOTS, P, ROADS, scatter, type Placement } from './layout'
 import * as props from './props'
 import { AREAS, buildGround, buildRoads, heightAt } from './terrain'
@@ -19,25 +18,11 @@ export type World = ReturnType<typeof buildWorld>
 
 export function buildWorld() {
   const scene = new T.Scene()
-  const uDrueben = { value: 0 }
-  // Alle Flächen teilen sich die Entsättigung fürs Drüben.
-  const patch = <M extends T.Material>(m: M) => {
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.uDrueben = uDrueben
-      shader.fragmentShader =
-        'uniform float uDrueben;\n' +
-        shader.fragmentShader.replace(
-          '#include <opaque_fragment>',
-          `float lum=dot(outgoingLight,vec3(.3,.59,.11));
-           outgoingLight=mix(outgoingLight,vec3(lum*.74,lum*.86,lum*1.02),uDrueben*.88);
-           #include <opaque_fragment>`,
-        )
-    }
-    return m
-  }
-  const solid = patch(new T.MeshLambertMaterial({ vertexColors: true }))
-  const glass = patch(new T.MeshLambertMaterial({ vertexColors: true }))
-  const paint = (color: number) => patch(new T.MeshLambertMaterial({ vertexColors: true, color }))
+  const solid = lit(new T.MeshLambertMaterial({ vertexColors: true }))
+  const glass = lit(new T.MeshLambertMaterial({ vertexColors: true }), 'window')
+  /** Lichtpunkte [x, y, z, Reichweite] und Lichthöfe [x, y, z, Größe]. */
+  const lights: [number, number, number, number][] = []
+  const halos: [number, number, number, number][] = []
   const colliders = new Colliders()
   const toggles: Toggle[] = []
   const dummy = new T.Object3D()
@@ -46,7 +31,7 @@ export function buildWorld() {
 
   const water = new T.Mesh(
     new T.PlaneGeometry(700, 330).rotateX(-Math.PI / 2),
-    patch(new T.MeshLambertMaterial({ color: 0x4a9aa8, transparent: true, opacity: 0.86 })),
+    lit(new T.MeshLambertMaterial({ color: 0x1d3a44, transparent: true, opacity: 0.9 })),
   )
   water.position.set(0, -2, -225)
   scene.add(water)
@@ -75,36 +60,64 @@ export function buildWorld() {
     return m
   }
 
-  // Häuser aus dem 3D-Lab.
+  // Häuser.
+  let beamAt = new T.Vector3()
   const lots = LOTS.map((lot, i) => {
-    const recipe = makeRecipe(lot.kind, 4711 + i * 97, lot.variant ?? 0)
-    const model = buildBuilding(recipe)
+    const model = house(lot.kind, 4711 + i * 97, lot.variant ?? 0)
     place(model.solid, lot.x, lot.z, lot.yaw)
-    if (model.glass) place(model.glass, lot.x, lot.z, lot.yaw, glass).castShadow = false
-    colliders.add({ x: lot.x, z: lot.z, w: recipe.width + 0.3, d: recipe.depth + 0.3, yaw: lot.yaw })
-    return { ...lot, w: recipe.width, d: recipe.depth }
+    place(model.glass, lot.x, lot.z, lot.yaw, glass).castShadow = false
+    colliders.add({ x: lot.x, z: lot.z, w: model.w + 0.3, d: model.d + 0.3, yaw: lot.yaw })
+    const y = heightAt(lot.x, lot.z)
+    if (model.glow) {
+      const [lx, ly, lz, r] = model.glow
+      lights.push([lot.x + lx * Math.cos(lot.yaw) + lz * Math.sin(lot.yaw), y + ly, lot.z - lx * Math.sin(lot.yaw) + lz * Math.cos(lot.yaw), r])
+    }
+    if (lot.kind === 'tower') {
+      beamAt.set(lot.x, y + 12.4, lot.z)
+      halos.push([lot.x, y + 12.4, lot.z, 9])
+    }
+    return { ...lot, w: model.w, d: model.d }
   })
+  // Suchlicht des Ausgucks: ein flacher Lichtkeil, der nachts über den Hafen streicht.
+  const beamGeo = new T.BufferGeometry()
+  beamGeo.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 90, -5, -9, 90, -5, 9, 0, 0, 0, -90, -5, 9, -90, -5, -9], 3))
+  const beam = new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.1, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending }))
+  beam.position.copy(beamAt)
+  beam.frustumCulled = false
+  scene.add(beam)
 
   // Pflanzen und Stadtmöbel.
   const { items, trunks } = scatter()
   for (const s of trunks) colliders.add(s)
   const sizes: Partial<Record<string, [number, number]>> = {
-    lamp: [0.4, 0.4], bench: [1.8, 0.7], fountain: [3.4, 3.4], market: [2.6, 1.8], cart: [1.6, 1.8], barrel: [0.8, 0.8], rock: [0.9, 0.9], outcrop: [1.6, 1.6], willow: [0.9, 0.9],
+    lamp: [0.4, 0.4], bench: [1.8, 0.7], fountain: [3.4, 3.4], market: [2.6, 1.8], cart: [1.4, 1.8], barrel: [0.8, 0.8], rock: [0.9, 0.9], outcrop: [1.6, 1.6], willow: [1, 1],
   }
   const lamps: Placement[] = items.get('lamp') ?? []
+  for (const [x, z] of lamps) {
+    lights.push([x + 0.9, heightAt(x, z) + 3.9, z, 19])
+    halos.push([x + 0.9, heightAt(x, z) + 4.1, z, 4.2])
+  }
+  const furniture: Record<string, () => T.BufferGeometry | { solid: T.BufferGeometry; glass: T.BufferGeometry }> = {
+    lamp: props.lamp, bench: props.bench, fountain: props.fountain, barrel: props.barrel, sign: props.sign, market: props.market, cart: props.cart,
+  }
   for (const [kind, entries] of items) {
-    if (isNatural(kind)) instances(plant(kind as PlantKind, 87 + kind.length, kind === 'pine'), entries)
-    else {
-      const model = prop(kind as PropKind)
-      instances(model.solid, entries)
-      if (model.glass) instances(model.glass, entries, glass, false)
+    if (isFlora(kind)) {
+      // Bäume beugen sich alle nach Osten: nur leicht verdrehen.
+      const list = leans(kind) ? entries.map(([x, z, yaw, sc]): Placement => [x, z, (yaw % 0.7) - 0.35, sc]) : entries
+      instances(flora(kind), list)
+    } else if (furniture[kind]) {
+      const model = furniture[kind]()
+      if ('solid' in model) {
+        instances(model.solid, entries)
+        instances(model.glass, entries, glass, false)
+      } else instances(model, entries)
     }
     const size = sizes[kind]
     if (size) for (const [x, z, yaw, s] of entries) colliders.add({ x, z, w: size[0] * s, d: size[1] * s, yaw })
   }
 
   // Zäune, Tore, Gestrüpp.
-  const fenceGeo = { wire: props.fence('wire'), wood: props.fence('wood'), junk: props.fence('junk'), brush: plant('shrub', 5) }
+  const fenceGeo = { wire: props.fence('wire'), wood: props.fence('wood'), junk: props.fence('junk'), brush: flora('shrub') }
   for (const f of FENCES) {
     const entries: Placement[] = []
     for (let i = 1; i < f.pts.length; i++) {
@@ -195,11 +208,11 @@ export function buildWorld() {
   jonasBike.position.y += 0.2
 
   // Boote am Kai: schwimmen bei Flut, liegen bei Ebbe im Schlick.
-  const boatParts = skiff()
-  const wood = patch(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
-  const boats = [[-86, -96, 0.2, 0xd9483a], [-85, -108, 3.3, 0x3d6fb5], [-118, -121, 1.5, 0xe8e2d0], [-136, -122, 1.7, 0x4f8a6b]].map(([x, z, yaw, c]) => {
+  const boats = ([[-86, -96, 0.2, 0x6a2c26, 1], [-85, -108, 3.3, 0x2b3a55, 0], [-118, -121, 1.5, 0x8f8b80, 1], [-136, -122, 1.7, 0x2f4a3c, 0]] as const).map(([x, z, yaw, c, cabin]) => {
     const g = new T.Group()
-    g.add(new T.Mesh(boatParts.hull, patch(new T.MeshLambertMaterial({ vertexColors: true, color: c, side: T.DoubleSide }))), new T.Mesh(boatParts.timber, wood))
+    const m = new T.Mesh(props.boat(c, !!cabin), solid)
+    m.castShadow = true
+    g.add(m)
     g.position.set(x, 0, z)
     g.rotation.y = yaw
     g.scale.setScalar(1.25)
@@ -214,7 +227,7 @@ export function buildWorld() {
     for (const b of boats) {
       const ground = heightAt(b.position.x, b.position.z)
       const afloat = !drueben && y > ground + 0.25
-      b.position.y = afloat ? y - 0.12 : ground + 0.12
+      b.position.y = afloat ? y - 0.35 : ground + 0.05
       b.rotation.z = afloat ? Math.sin(performance.now() / 900 + b.position.x) * 0.04 : 0.22
     }
   }
@@ -223,7 +236,8 @@ export function buildWorld() {
       t.obj.visible = (!t.on || !!save.flags[t.on]) && (!t.off || !save.flags[t.off]) && (!t.world || t.world === save.world)
   }
   return {
-    scene, solid, glass, paint, patch, colliders, toggles, uDrueben, lots, lamps, dishes, portal, beaconLights, boats,
+    scene, solid, glass, colliders, toggles, lots, lamps, lights, halos, beam, dishes, portal, beaconLights, boats,
+    groundAt: heightAt,
     place, instances, setWater, refresh,
     get waterY() {
       return level

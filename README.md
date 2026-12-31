@@ -4,7 +4,7 @@
 verschwunden. Seine Schwester Mia und ihre Freunde hören seine Stimme im Funkgerät – sie kommt aus
 dem „Drüben“, einer leeren Version der Stadt, die sich nur bei Ebbe im Watt öffnet.
 
-Eigene Geschichte, eigene Welt. Modelle aus dem Repo `3d-lab` (siehe `PLAN.md`).
+Eigene Geschichte, eigene Welt, eigener Grafikstil (siehe `PLAN.md`).
 
 ![Marktplatz](docs/screens/03-markt.png)
 

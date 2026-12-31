@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { light } from '../gfx/materials'
 import { de } from '../i18n/de'
 import { sfx } from '../audio/sfx'
 import { Figure, type Extra } from '../entities/figure'
@@ -55,10 +56,6 @@ export function startGame(canvas: HTMLCanvasElement) {
   const trail: { x: number; z: number }[] = []
   const follow = new Map<Figure, { x: number; z: number; speed: number }>()
 
-  const lampLight = new T.PointLight(0xfff0c0, 0, 16, 1.6)
-  scene.add(lampLight)
-  const glow = new T.Mesh(new T.CircleGeometry(3.6, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.1, depthWrite: false, blending: T.AdditiveBlending }))
-  scene.add(glow)
   const lure = { t: 0, x: 0, z: 0, mesh: new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), new T.MeshBasicMaterial({ color: 0xfff3b0 })) }
   scene.add(lure.mesh)
   const marker = new T.Mesh(new T.TorusGeometry(1.5, 0.12, 6, 24).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false }))
@@ -77,16 +74,15 @@ export function startGame(canvas: HTMLCanvasElement) {
   world.colliders.add({ x: 130, z: -87, w: 46, d: 1.5, world: 'drueben', off: 'siel_zu' })
 
   // Schatten.
-  const shadeMat = new T.MeshBasicMaterial({ color: 0x070b12, transparent: true, opacity: 0.86 })
+  const shadeMat = new T.MeshBasicMaterial({ color: 0x04070b, transparent: true, opacity: 0.9 })
   const eyeMat = new T.MeshBasicMaterial({ color: 0xcfe8ff })
   const shades = SHADOWS.map(([hx, hz, r, from]) => {
     const fig = new Figure(world, 0, 1.25, { material: shadeMat, shadow: false })
     for (const side of [-1, 1]) {
       const eye = new T.Mesh(new T.BoxGeometry(0.07, 0.05, 0.04), eyeMat)
-      eye.position.set(side * 0.1, 1.83, 0.3)
+      eye.position.set(side * 0.09, 2.56, 0.26)
       fig.group.add(eye)
     }
-    fig.group.scale.set(0.8, 1, 0.8)
     return { fig, hx, hz, r, from, x: hx, z: hz, tx: hx, tz: hz, wait: 0, chase: false }
   })
 
@@ -686,10 +682,10 @@ export function startGame(canvas: HTMLCanvasElement) {
     pointer.rotation.y = time * 2
     const lampOn = running && s.lamp && !hidden
     const fwd = kids[s.char].yaw
-    lampLight.intensity = lampOn ? 8 + atmo.night * 14 + drueben * 12 : 0
-    lampLight.position.set(pos.x + Math.sin(fwd) * 2.5, heightAt(pos.x, pos.z) + 2.2, pos.z + Math.cos(fwd) * 2.5)
-    glow.visible = lampOn
-    glow.position.set(pos.x + Math.sin(fwd) * 3.5, heightAt(pos.x, pos.z) + 0.12, pos.z + Math.cos(fwd) * 3.5)
+    // Taschenlampe: ein Lichtkegel in Blickrichtung, gerechnet im Shader.
+    light.uTorchPower.value += ((lampOn ? 1.5 + atmo.night * 1.6 + drueben * 1.2 : 0) - light.uTorchPower.value) * Math.min(1, dt * 12)
+    light.uTorch.value.set(pos.x, heightAt(pos.x, pos.z) + 1.1, pos.z, 24)
+    light.uTorchDir.value.set(Math.sin(fwd), -0.12, Math.cos(fwd)).normalize()
 
     // Kamera.
     if (running) {
