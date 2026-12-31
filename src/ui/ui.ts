@@ -465,6 +465,7 @@ export function createUI(host: Host) {
 
   // ---------- Titel ----------
   let titleEl: HTMLElement | null = null
+  let fading = false
   function showTitle() {
     titleEl?.remove()
     const set = host.settings
@@ -530,7 +531,7 @@ export function createUI(host: Host) {
   return {
     input, hud, toast, dialog, open, close, showTitle,
     get busy() {
-      return !!(dialogEl || veil || titleEl)
+      return !!(dialogEl || veil || titleEl || fading)
     },
     get talking() {
       return !!dialogEl
@@ -553,9 +554,13 @@ export function createUI(host: Host) {
     fade(mid: () => void, color = '#dff4ff') {
       fadeEl.style.background = color
       fadeEl.classList.add('on')
+      fading = true
       setTimeout(() => {
         mid()
-        setTimeout(() => fadeEl.classList.remove('on'), 250)
+        setTimeout(() => {
+          fadeEl.classList.remove('on')
+          fading = false
+        }, 250)
       }, 480)
     },
   }

@@ -70,7 +70,7 @@ export const STEPS: Step[] = [
   { id: 'k2_stimme', done: (a) => a.has('r_jonas2'), world: 'drueben' },
   { id: 'k2_schule', done: (a) => a.has('schulzettel'), at: P.schulTuer, world: 'drueben' },
   { id: 'k2_zurueck', done: (a) => a.s.world === 'hier', at: P.pfahlkreis, world: 'drueben' },
-  { id: 'k3_svenja', done: (a) => a.has('auto'), at: [-25, 99], enter: (a) => a.say('k2_ende') },
+  { id: 'k3_svenja', done: (a) => a.has('auto'), at: [-26, 105], enter: (a) => a.say('k2_ende') },
   { id: 'k3_schluessel', done: (a) => a.has('luehrs'), at: [23, 9] },
   { id: 'k3_lichtung', done: (a) => a.count('schluessel') > 0 || a.has('schule_offen'), at: P.lichtung },
   { id: 'k3_tuer', done: (a) => a.has('schule_offen'), at: P.schulTuer },
@@ -143,7 +143,7 @@ export const NPCS: Npc[] = [
   { id: 'brodersen', at: [-106, -101], yaw: -1.4, tint: 0xe2b23c, world: 'hier' },
   { id: 'hinnerk', at: [101, 85.5], yaw: -1.2, tint: 0x7a6a4a, world: 'hier' },
   { id: 'luehrs', at: [22.6, 6], yaw: -1.5, tint: 0x8e5a8a, world: 'hier' },
-  { id: 'svenja', at: [-25, 99], yaw: 0.8, tint: 0xe86a8a, scale: 0.92, world: 'hier', show: (a) => a.s.chapter >= 3 },
+  { id: 'svenja', at: [-26, 105], yaw: -0.8, tint: 0xe86a8a, scale: 0.92, world: 'hier', show: (a) => a.s.chapter >= 3 },
   { id: 'jonas', at: jonasAt, yaw: 0, tint: 0x8a5fb0, scale: 0.9, world: 'drueben', show: (a) => a.stepId === 'k4_jonas' },
 ]
 export const jonasFollows = (s: Save) => !!s.flags.jonas_dabei && (s.world === 'drueben' || !!s.flags.ende)
@@ -167,10 +167,10 @@ const pick = (id: string, item: string, x: number, z: number, world: WorldId = '
 
 export const SPOTS: Spot[] = [
   { id: 'mama', at: [-58, -4.5], label: 'reden', world: 'hier', use: (a) => (a.has('mama') ? a.say('mama2') : (a.flag('mama'), a.say('mama'))) },
-  { id: 'ankunft', at: P.baumhaus, r: 9, auto: true, label: '', world: 'hier', show: (a) => a.stepId === 'k1_rad', use: (a) => (a.flag('bande'), a.say('bande')) },
+  { id: 'ankunft', at: [-32, 102], r: 8, auto: true, label: '', world: 'hier', show: (a) => a.stepId === 'k1_rad', use: (a) => (a.flag('bande'), a.say('bande')) },
   { id: 'pinnwand', at: P.pinnwand, r: 2.4, label: 'pinnwand', world: 'hier', show: (a) => a.has('bande'), use: (a) => a.open('pinnwand') },
-  { id: 'werkbank', at: [-34.5, 106.5], r: 2.2, label: 'werkbank', world: 'hier', show: (a) => a.has('bande'), use: (a) => a.open('werkbank') },
-  { id: 'lager', at: [-33, 100.5], r: 2.2, label: 'lager', world: 'hier', use: (a) => a.open('lager') },
+  { id: 'werkbank', at: [-37.6, 101.6], r: 2.2, label: 'werkbank', world: 'hier', show: (a) => a.has('bande'), use: (a) => a.open('werkbank') },
+  { id: 'lager', at: [-34, 103], r: 2, label: 'lager', world: 'hier', use: (a) => a.open('lager') },
   { id: 'jonas_rad', at: P.deichRad, r: 2.6, label: 'ansehen', world: 'hier', show: (a) => a.has('r_jonas1') && !a.has('rad'), use: (a) => (a.flag('rad'), a.note('rad'), a.give('lampe'), a.say('rad')) },
   {
     id: 'brodersen', at: [-106, -101], label: 'reden', world: 'hier',
@@ -218,7 +218,7 @@ export const SPOTS: Spot[] = [
     id: 'schule_h', at: P.schulTuer, r: 2.4, label: 'tuer', world: 'hier', show: (a) => a.s.chapter >= 3 && !a.has('schule_offen'),
     use: (a) => (a.count('schluessel') ? (a.flag('schule_offen'), a.say('schule_auf')) : a.toast('gate')),
   },
-  { id: 'svenja', at: [-25, 99], label: 'reden', world: 'hier', show: (a) => a.s.chapter >= 3, use: (a) => (a.has('auto') ? a.open('reise') : (a.flag('auto'), a.say('svenja'))) },
+  { id: 'svenja', at: [-26, 105], label: 'reden', world: 'hier', show: (a) => a.s.chapter >= 3, use: (a) => (a.has('auto') ? a.open('reise') : (a.flag('auto'), a.say('svenja'))) },
   { id: 'baum', at: P.lichtung, r: 2.6, label: 'baum', world: 'hier', show: (a) => a.has('luehrs') && !a.has('baum'), use: (a) => (a.flag('baum'), a.give('schluessel'), a.say('lichtung')) },
   ...DISHES.map((d, i): Spot => ({
     id: 'dish' + i, at: [d[0] + (i === 2 ? -2.6 : 2.6), d[1] + 1], r: 2.2, label: 'schuessel', world: 'hier',

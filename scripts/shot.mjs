@@ -9,13 +9,16 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-await page.goto('http://localhost:4179/')
+await page.goto('http://localhost:4179/?grafik=high')
 await page.waitForTimeout(2500)
 await page.screenshot({ path: `${out}/01-titel.png` })
 await page.getByText('Neues Spiel').click()
 await page.getByText('Platz 1').click()
 await page.waitForTimeout(800)
-for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyE'); await page.waitForTimeout(150) }
+for (let i = 0; i < 20; i++) {
+  await page.waitForTimeout(120)
+  if (await page.evaluate('funkstille.ui.talking')) await page.keyboard.press('KeyE')
+}
 await page.waitForTimeout(1200)
 await page.screenshot({ path: `${out}/02-start.png` })
 const steps = JSON.parse(process.argv[3] ?? '[]')

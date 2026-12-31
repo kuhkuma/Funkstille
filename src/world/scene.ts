@@ -126,8 +126,9 @@ export function buildWorld() {
   }
 
   // Baumhaus.
-  place(props.treehouse(), P.baumhaus[0], P.baumhaus[1], -0.5)
+  place(props.treehouse(), P.baumhaus[0], P.baumhaus[1], 0)
   colliders.add({ x: P.baumhaus[0], z: P.baumhaus[1], w: 1.6, d: 1.6 })
+  colliders.add({ x: P.baumhaus[0] - 3.6, z: P.baumhaus[1] + 3.4, w: 2, d: 0.9 })
 
   // Horchstation.
   const [sx, sz] = P.station
@@ -180,7 +181,7 @@ export function buildWorld() {
   instances(props.crates(), crates)
 
   // Sieltor, Leuchtfeuer, Jonas' Rad.
-  place(props.sluice(), P.sieltor[0], P.sieltor[1] + 0, Math.PI / 2, solid, 0.2)
+  place(props.sluice(), P.sieltor[0], P.sieltor[1], Math.PI / 2)
   const beaconGeo = props.beacon()
   const beaconLights = BEACONS.map(([x, z]) => {
     place(beaconGeo, x, z)

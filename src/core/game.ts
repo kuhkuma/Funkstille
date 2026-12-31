@@ -24,6 +24,9 @@ const FOOT = 4.5,
 
 export function startGame(canvas: HTMLCanvasElement) {
   const settings = loadSettings()
+  // ?grafik=low|medium|high legt die Stufe fest und schaltet die Automatik ab.
+  const forced = new URLSearchParams(location.search).get('grafik')
+  if (forced === 'low' || forced === 'medium' || forced === 'high') settings.quality = forced
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const world = buildWorld()
   const { scene } = world
@@ -54,12 +57,15 @@ export function startGame(canvas: HTMLCanvasElement) {
 
   const lampLight = new T.PointLight(0xfff0c0, 0, 16, 1.6)
   scene.add(lampLight)
-  const glow = new T.Mesh(new T.CircleGeometry(4.5, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending }))
+  const glow = new T.Mesh(new T.CircleGeometry(3.6, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.1, depthWrite: false, blending: T.AdditiveBlending }))
   scene.add(glow)
   const lure = { t: 0, x: 0, z: 0, mesh: new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), new T.MeshBasicMaterial({ color: 0xfff3b0 })) }
   scene.add(lure.mesh)
   const marker = new T.Mesh(new T.TorusGeometry(1.5, 0.12, 6, 24).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false }))
   scene.add(marker)
+  const pointer = new T.Mesh(new T.ConeGeometry(0.22, 0.42, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false }))
+  pointer.renderOrder = 10
+  scene.add(pointer)
   const carModel = props.car()
   const car = new T.Group()
   car.add(new T.Mesh(carModel.solid, world.solid), new T.Mesh(carModel.glass, world.glass))
@@ -415,9 +421,9 @@ export function startGame(canvas: HTMLCanvasElement) {
       if (!s.flags.bande) {
         // Vor dem ersten Treffen warten die Freunde am Baumhaus.
         const i = CHARS.indexOf(c)
-        fig.group.position.set(P.baumhaus[0] + 2 + i * 1.3, heightAt(P.baumhaus[0], P.baumhaus[1] + 4), P.baumhaus[1] + 4 + (i % 2))
+        fig.group.position.set(P.baumhaus[0] - 1 + i * 1.4, heightAt(P.baumhaus[0], P.baumhaus[1] + 6), P.baumhaus[1] + 6.4 + (i % 2) * 0.8)
         fig.group.visible = s.world === 'hier'
-        fig.group.rotation.y = 2.6
+        fig.group.rotation.y = 0.9
         fig.animate(dt, 0, false)
       } else if (c === 'tobi' && tobiAway) {
         fig.group.position.set(138.6, heightAt(138.6, -110.6), -110.6)
@@ -603,9 +609,25 @@ export function startGame(canvas: HTMLCanvasElement) {
   let titleSpin = 0,
     camSpeed = 0
   let zoneTick = 0
+  const perf = { t: 0, n: 0, slow: 0 }
   function frame() {
-    const dt = Math.min(0.05, clock.getDelta())
+    const raw = clock.getDelta()
+    const dt = Math.min(0.05, raw)
     time += dt
+    // Läuft es dauerhaft zäh, schaltet die Grafik einmalig auf „sparsam“.
+    if (running && !forced && settings.quality !== 'low' && document.visibilityState === 'visible') {
+      perf.t += raw
+      perf.n++
+      if (perf.t > 4) {
+        perf.slow = perf.n / perf.t < 26 ? perf.slow + 1 : 0
+        perf.t = perf.n = 0
+        if (perf.slow >= 2) {
+          settings.quality = 'low'
+          host.applySettings()
+          ui.toast(`${de.menu.grafik}: ${de.menu.q.low}`)
+        }
+      }
+    }
     const tide = tides.read(s)
     if (running && !ui.busy) {
       s.played += dt
@@ -647,7 +669,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     world.setWater(waterLevel(tide.level, !!s.flags.springflut && !s.flags.station_aus), s.world === 'drueben')
     const open = !!s.flags.tor_offen && (tide.ebbe || s.world === 'drueben')
     const pm = world.portal.material as T.MeshBasicMaterial
-    pm.opacity += ((open ? 0.13 + Math.sin(time * 3) * 0.06 : 0) - pm.opacity) * 0.1
+    pm.opacity += ((open ? (0.13 + Math.sin(time * 3) * 0.06) * (1 - drueben * 0.55) : 0) - pm.opacity) * 0.1
     world.portal.rotation.y = time * 0.4
     for (const g of gems) {
       g.mesh.rotation.y = time * 2
@@ -659,9 +681,12 @@ export function startGame(canvas: HTMLCanvasElement) {
       marker.position.set(step.at![0], heightAt(step.at![0], step.at![1]) + 0.25, step.at![1])
       marker.scale.setScalar(1 + Math.sin(time * 4) * 0.15)
     }
+    pointer.visible = running && !hidden
+    pointer.position.set(pos.x, heightAt(pos.x, pos.z) + 2.05 + Math.sin(time * 4) * 0.06, pos.z)
+    pointer.rotation.y = time * 2
     const lampOn = running && s.lamp && !hidden
     const fwd = kids[s.char].yaw
-    lampLight.intensity = lampOn ? 14 + atmo.night * 30 + drueben * 20 : 0
+    lampLight.intensity = lampOn ? 8 + atmo.night * 14 + drueben * 12 : 0
     lampLight.position.set(pos.x + Math.sin(fwd) * 2.5, heightAt(pos.x, pos.z) + 2.2, pos.z + Math.cos(fwd) * 2.5)
     glow.visible = lampOn
     glow.position.set(pos.x + Math.sin(fwd) * 3.5, heightAt(pos.x, pos.z) + 0.12, pos.z + Math.cos(fwd) * 3.5)
@@ -717,6 +742,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     pos,
     teleport,
     renderer,
+    world,
     get near() {
       return near
     },

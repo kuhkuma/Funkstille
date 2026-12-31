@@ -61,9 +61,10 @@ export const ROADS: Road[] = [
   { pts: [[-150, -52], [150, -52]], w: 5, color: ASPHALT },
   { pts: [[-110, 0], [-110, -52], [-112, -86]], w: 5, color: ASPHALT },
   { pts: [[120, 0], [120, 40], [98, 62], [98, 89], [104, 89]], w: 4, color: PATH },
-  { pts: [[0, 48], [-6, 70], [-22, 92], [-29, 99]], w: 3, color: PATH },
+  { pts: [[0, 48], [-6, 70], [-18, 92], [-26, 101], [-33, 102.5]], w: 3, color: PATH },
   { pts: [[0, -52], [0, -70], [8, -90], [20, -128]], w: 2.6, color: 0xb5a888 },
   { pts: [[130, -52], [130, -90]], w: 3.5, color: CONCRETE },
+  { pts: [[-172, -70], [172, -70]], w: 2.6, color: 0xcdbf9a },
   { pts: [[100, 0], [100, -10]], w: 3, color: PATH },
   { pts: [[-60, -3], [-60, -7.5]], w: 2, color: PATH },
 ]
@@ -72,8 +73,8 @@ export const ROADS: Road[] = [
 export const P = {
   start: [-60, -5.5],
   zuhause: [-60, -7],
-  baumhaus: [-31, 104],
-  pinnwand: [-27, 106],
+  baumhaus: [-34, 97],
+  pinnwand: [-30.3, 100.3],
   pfahlkreis: [20, -134],
   station: [130, -112],
   stationTor: [130, -93],
@@ -198,7 +199,7 @@ export function scatter() {
     if (roadDistance(x, z) < m) return false
     for (const l of LOTS) if (Math.abs(x - l.x) < 6 + m && Math.abs(z - l.z) < 6 + m) return false
     if (inRect(x, z, AREAS.scrap, 2) || inRect(x, z, AREAS.yard, 1) || inRect(x, z, AREAS.plaza, 1)) return false
-    if (Math.hypot(x - P.baumhaus[0], z - P.baumhaus[1]) < 10) return false
+    if (Math.hypot(x - P.baumhaus[0], z - P.baumhaus[1] - 3) < 12) return false
     if (Math.hypot(x - P.lichtung[0], z - P.lichtung[1]) < 10.5) return false
     for (const h of HIDES) if (Math.hypot(x - h.x, z - h.z) < 3) return false
     return true

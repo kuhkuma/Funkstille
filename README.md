@@ -6,6 +6,12 @@ dem „Drüben“, einer leeren Version der Stadt, die sich nur bei Ebbe im Watt
 
 Eigene Geschichte, eigene Welt. Modelle aus dem Repo `3d-lab` (siehe `PLAN.md`).
 
+![Marktplatz](docs/screens/03-markt.png)
+
+| Pfahlkreis bei Ebbe | Im Drüben |
+| --- | --- |
+| ![Pfahlkreis](docs/screens/04-pfahlkreis.png) | ![Drüben](docs/screens/05-drueben.png) |
+
 ## Starten
 
 ```sh

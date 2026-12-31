@@ -33,17 +33,20 @@ export const MOUND = { x: 130, z: -112, r: 27 }
 export function heightAt(x: number, z: number) {
   const dz = (z - DIKE_Z) / 14
   const dike = 4.2 * Math.max(0, 1 - dz * dz)
-  const quay = 1.6 * plateau(x, z, QUAY.x0, QUAY.x1, QUAY.z0, QUAY.z1)
-  const mound = 1.9 * smooth((MOUND.r - Math.hypot(x - MOUND.x, z - MOUND.z)) / 6)
-  let base = 0
+  const quay = plateau(x, z, QUAY.x0, QUAY.x1, QUAY.z0, QUAY.z1)
+  const mound = smooth((MOUND.r - Math.hypot(x - MOUND.x, z - MOUND.z)) / 6)
+  let h = 0
   if (z < WATT_Z) {
     const out = smooth((WATT_Z - z) / 60)
-    base = -1.6 * out + 0.22 * out * (noise(x * 0.07, z * 0.07) - 0.5)
-  } else if (z > 48) base = 1.5 * noise(x * 0.035, z * 0.035) * smooth((z - 48) / 30)
-  return Math.max(dike, quay, mound, base)
+    h = -1.6 * out + 0.22 * out * (noise(x * 0.07, z * 0.07) - 0.5)
+  } else if (z > 48) h = 1.5 * noise(x * 0.035, z * 0.035) * smooth((z - 48) / 30)
+  // Kai und Stationshügel heben das Watt an, der Deich liegt obenauf.
+  h += (1.6 - h) * quay
+  h += (1.9 - h) * mound
+  return dike > 0 ? Math.max(dike, h) : h
 }
 
-export const waterLevel = (tide: number, spring: boolean) => -0.95 + tide * 1.5 + (spring ? 0.55 : 0)
+export const waterLevel = (tide: number, spring: boolean) => -1.1 + tide * 1.5 + (spring ? 0.5 : 0)
 
 const C = (h: number) => new T.Color(h)
 const col = {
@@ -78,7 +81,6 @@ export function groundColor(x: number, z: number, out: T.Color) {
     return out.copy(col.mud).lerp(col.wet, smooth((-0.3 - h) / 1.1 + (n - 0.5) * 0.7))
   }
   if (Math.abs(z - DIKE_Z) < 14) {
-    if (Math.abs(z - DIKE_Z) < 1.6) return out.copy(col.crest)
     return out.copy(col.dike).lerp(col.grass2, n * 0.6)
   }
   if (inRect(x, z, AREAS.scrap)) return out.copy(col.dirt).multiplyScalar(0.9 + n * 0.16)

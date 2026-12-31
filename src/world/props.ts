@@ -64,7 +64,7 @@ export function car(paint = 0xd9a441): { solid: G; glass: G } {
 export function treehouse(): G {
   const j = new Joinery()
   j.round(0x6b4a35, [0, 2.6, 0], 5.2, 0.75, 0.5, 8)
-  j.beam(0x6b4a35, [0, 5, -0.6], [0.2, 7.2, -2.4], 0.4)
+  j.beam(0x6b4a35, [0, 5, -0.6], [0.2, 7.6, -3], 0.4)
   for (let i = 0; i < 5; i++) {
     const a = i * 1.26
     j.beam(0x6b4a35, [0, 2.2, 0], [Math.cos(a) * 2.2, 3.3, Math.sin(a) * 2.2], 0.22)
@@ -87,9 +87,17 @@ export function treehouse(): G {
   for (let i = 1; i < 9; i++) j.block(wood2, [0.9, i * 0.4, 2.5 - i * 0.05], [0.66, 0.06, 0.06])
   j.block(wood, [1.75, 6.4, -1], [0.05, 1.4, 0.05])
   j.block(0xd9483a, [2.05, 6.9, -1], [0.6, 0.34, 0.03])
-  // Laub.
-  for (const [x, y, z, r] of [[0.3, 7.4, -2.6, 2.2], [-2.6, 6.8, -2, 1.7], [2.6, 6.9, -2.2, 1.8], [-1, 8.4, -3, 1.5]])
-    j.facet(y > 7 ? 0x4f8a48 : 0x5f9a4f, [x, y, z], [r, r * 0.75, r])
+  // Laub: nur wenig und weit hinten, damit die Sicht von vorn frei bleibt.
+  for (const [x, y, z, r] of [[0.4, 8.2, -3.2, 1.9], [-2.4, 7.4, -3, 1.5], [2.6, 7.5, -3.2, 1.6]])
+    j.facet(y > 8 ? 0x4f8a48 : 0x5f9a4f, [x, y, z], [r, r * 0.7, r])
+  // Werkbank und Lagerplatz davor.
+  j.block(wood2, [-3.6, 0.85, 3.4], [2, 0.1, 0.9])
+  for (const [x, z] of [[-4.5, 3], [-2.7, 3], [-4.5, 3.8], [-2.7, 3.8]]) j.block(wood, [x, 0.42, z], [0.1, 0.84, 0.1])
+  j.block(0xc7352b, [-4.1, 1, 3.4], [0.4, 0.22, 0.3])
+  j.block(0x69707a, [-3.2, 0.96, 3.3], [0.3, 0.14, 0.2])
+  for (let i = 0; i < 7; i++) j.block(0x8d9499, [Math.cos(i * 0.9) * 0.6, 0.1, 5.6 + Math.sin(i * 0.9) * 0.6], [0.3, 0.2, 0.3])
+  j.block(0x3d6fb5, [1.5, 0.1, 5.4], [0.7, 0.16, 1.7], yaw(0.4))
+  j.block(0x4f9a5a, [-1.5, 0.1, 5.6], [0.7, 0.16, 1.7], yaw(-0.5))
   // Pinnwand am Stamm unten.
   j.block(wood, [2.9, 0.8, 1.9], [0.08, 1.6, 0.08])
   j.block(wood, [4.5, 0.8, 1.9], [0.08, 1.6, 0.08])
