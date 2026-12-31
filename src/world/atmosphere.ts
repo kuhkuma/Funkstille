@@ -5,7 +5,7 @@ import type { World } from './scene'
 type Key = { at: number; sun: number; power: number; sky: number; fill: number; bg: number; glow: number }
 // Tageslauf: 0 = Mitternacht, 0.5 = Mittag. Auch der Tag bleibt verhangen und grau,
 // die Dämmerung ist lang, nachts tragen Laternen und Fenster das Bild.
-const night: Omit<Key, 'at'> = { sun: 0x6a8ad0, power: 2.3, sky: 0x3a5a98, fill: 2.0, bg: 0x0a1420, glow: 1 }
+const night: Omit<Key, 'at'> = { sun: 0x5a7ac8, power: 1.5, sky: 0x2c4688, fill: 1.25, bg: 0x070d18, glow: 1 }
 const keys: Key[] = [
   { at: 0, ...night },
   { at: 0.2, ...night },
@@ -105,7 +105,7 @@ export function createAtmosphere(world: World, renderer: T.WebGLRenderer, shadow
       vertexShader: `attribute float end; uniform float uTime;
         void main(){ vec3 p=position; p.y=mod(p.y-uTime*24.,22.)-end*.7; p.x+=end*.08;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
-      fragmentShader: 'uniform float uPower; void main(){ gl_FragColor=vec4(.7,.8,.95,.3*uPower); }',
+      fragmentShader: 'uniform float uPower; void main(){ gl_FragColor=vec4(.7,.8,.95,.16*uPower); }',
     }),
   )
   rain.frustumCulled = false
@@ -152,9 +152,9 @@ export function createAtmosphere(world: World, renderer: T.WebGLRenderer, shadow
     fog.near = 34 - 8 * glow - 22 * drueben
     fog.far = 250 - 70 * glow - 165 * drueben
     light.uDrueben.value = drueben
-    light.uGlow.value = 0.25 + glow * 2.6
+    light.uGlow.value = 0.2 + glow * 1.0
     // Laternen flackern ganz leicht, das hält die Nacht lebendig.
-    light.uLampPower.value = glow * (5 + Math.sin(time * 9) * 0.03 + Math.sin(time * 23) * 0.02)
+    light.uLampPower.value = glow * (3 + Math.sin(time * 9) * 0.03 + Math.sin(time * 23) * 0.02)
     haloPower.value = glow * 0.35
     wispColor.value.copy(bg).lerp(a.setHex(0xd4dee4), 0.55 + drueben * 0.15)
     wispPower.value = 0.16 + drueben * 0.3

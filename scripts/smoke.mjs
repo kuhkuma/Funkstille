@@ -10,7 +10,7 @@ const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-await page.goto('http://localhost:4178/')
+await page.goto('http://localhost:4178/?grafik=low')
 await page.waitForTimeout(1500)
 await page.getByText('Neues Spiel').click()
 await page.getByText('Platz 3').click()
@@ -43,7 +43,8 @@ const use = async (x, z) => (await go(x, z), await act())
 const char = (c) => ev(`funkstille.host.switchChar('${c}')`)
 const tune = async (f) => {
   await ev(`funkstille.host.setFreq(${f})`)
-  await wait(2600)
+  // Software-Renderer sind langsam: warten, bis die Durchsage wirklich beginnt.
+  for (let i = 0; i < 80 && !(await ev('funkstille.ui.talking')); i++) await wait(250)
   await skip()
 }
 const ebb = () => ev('funkstille.s.vars.tide = 0.86')

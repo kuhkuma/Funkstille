@@ -267,7 +267,9 @@ function storefront(s: Site, kind: HouseKind): House {
   j.on('brick').block(brick, [0, h / 2, 0], [w, h, d])
   // Gesims und Attika.
   j.on('plain').block(TRIM, [0, h + 0.1, 0], [w + 0.3, 0.26, d + 0.3])
-  j.block(0x2a2c30, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('concrete').block(0x6a6c6e, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('plain').block(0x8a8d90, [-w / 4, h + 0.45, -d / 4], [1.2, 0.5, 0.9])
+  j.block(0x3a3c40, [w / 5, h + 0.3, d / 5], [0.9, 0.12, 0.9])
   j.block(TRIM, [0, 3.25, z + 0.06], [w + 0.1, 0.2, 0.16])
   // Schaufenster mit zurückgesetzter Tür.
   j.block(0x2a2c30, [0, 1.5, z + 0.03], [w - 0.4, 3, 0.08])
@@ -328,7 +330,7 @@ function diner(s: Site): House {
   j.on('glow').block(0xff3a7a, [0, h + 1.9, 0.72], [2.8, 0.14, 0.04])
   j.block(0x3ae0d8, [0, h + 2.2, 0.72], [1.6, 0.1, 0.04])
   j.block(0x3ae0d8, [0, h + 1.6, 0.72], [1.6, 0.1, 0.04])
-  return s.finish(w, d, [0, 2.2, z + 2.4, 11])
+  return s.finish(w, d, [0, 2.2, z + 2.4, 8])
 }
 function townhall(s: Site): House {
   const w = 7.2,
@@ -375,7 +377,9 @@ function firehouse(s: Site): House {
   const z = d / 2
   j.on('brick').block(BRICK[0], [0, h / 2, 0], [w, h, d])
   j.on('plain').block(TRIM, [0, h + 0.1, 0], [w + 0.3, 0.26, d + 0.3])
-  j.block(0x2a2c30, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('concrete').block(0x6a6c6e, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('plain').block(0x8a8d90, [-w / 4, h + 0.45, -d / 4], [1.2, 0.5, 0.9])
+  j.block(0x3a3c40, [w / 5, h + 0.3, d / 5], [0.9, 0.12, 0.9])
   j.block(TRIM, [0, 3.5, z + 0.05], [w + 0.1, 0.24, 0.14])
   for (const x of [-1.65, 1.65]) {
     j.block(TRIM, [x, 1.6, z + 0.03], [2.9, 3.2, 0.08])
@@ -429,7 +433,9 @@ function school(s: Site): House {
   const z = d / 2
   j.on('brick').block(BRICK[2], [0, h / 2, 0], [w, h, d])
   j.on('plain').block(TRIM, [0, h + 0.1, 0], [w + 0.3, 0.24, d + 0.3])
-  j.block(0x2a2c30, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('concrete').block(0x6a6c6e, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('plain').block(0x8a8d90, [-w / 4, h + 0.45, -d / 4], [1.2, 0.5, 0.9])
+  j.block(0x3a3c40, [w / 5, h + 0.3, d / 5], [0.9, 0.12, 0.9])
   j.on('concrete').block(CONCRETE, [0, 2.75, z + 0.9], [3.2, 0.2, 1.8])
   j.on('plain')
   for (const x of [-1.4, 1.4]) j.round(IRON, [x, 1.35, z + 1.6], 2.7, 0.07, 0.07, 6)

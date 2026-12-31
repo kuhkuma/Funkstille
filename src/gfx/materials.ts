@@ -62,6 +62,8 @@ const lampCode = `
   float halo = max(0., 1. - tq / 4.5);
   fsAdd += vec3(1., .92, .74) * uTorchPower * (cone * reach * (.55 + .45 * max(0., dot(fsN, -td / tq))) + halo * halo * .22);
   // Nasse Flächen spiegeln das Lampenlicht als Glanzpunkt.
+  // Dicht an der Lampe nicht ausbrennen lassen.
+  fsAdd /= 1. + dot(fsAdd, vec3(.2));
   outgoingLight += diffuseColor.rgb * fsAdd + fsShine * uLampPower * uWet * (1. - roughnessFactor) * 2.5;
 `
 const gradeCode = `
