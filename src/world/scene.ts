@@ -4,7 +4,7 @@ import { createMaterials, lit } from '../gfx/materials'
 import type { Parts, Surface } from '../gfx/mesh'
 import type { Save, WorldId } from '../core/types'
 import { Colliders } from './collide'
-import { flora, isFlora, leans } from './flora'
+import { autumnTree, flora, isFlora, leans } from './flora'
 import { house } from './houses'
 import { BEACONS, DISHES, FENCES, HIDES, LOTS, P, ROADS, scatter, type Placement } from './layout'
 import * as props from './props'
@@ -151,6 +151,58 @@ export function buildWorld() {
     }
     const size = sizes[kind]
     if (size) for (const [x, z, yaw, s] of entries) colliders.add({ x, z, w: size[0] * s, d: size[1] * s, yaw })
+  }
+
+  // Mias Straße: Herbstbäume, Hecken, Lattenzäune, geparkte Autos, Strommasten.
+  {
+    const trees: [number, number, number, number][] = [
+      [-53, -9, 0, 1], [-67.5, -8.5, 1, 0.9], [-81, -9.5, 2, 1.05], [-39.5, -10, 2, 0.95], [-95, -8.5, 0, 1],
+      [-51, 9.5, 1, 1], [-65, 9, 2, 0.9], [-79, 10, 0, 1.05], [-93, 9, 1, 0.95], [-37, 10, 0, 0.9],
+      [-60, -21, 2, 1.1], [-74, -22, 0, 1.15], [-46, -21.5, 1, 1.1],
+    ]
+    for (const tone of [0, 1, 2]) {
+      const list = trees.filter((t) => t[2] === tone).map(([x, z, , sc], i): Placement => [x, z, i * 1.7, sc])
+      instancesOf(autumnTree(tone), list)
+      for (const [x, z] of list) colliders.add({ x, z, w: 0.9, d: 0.9, yaw: 0 })
+    }
+    // Autos: in Einfahrten und am Straßenrand.
+    const cars: ['kombi' | 'pickup' | 'bus', number, number, number, number][] = [
+      ['kombi', 0x6a7a5a, -67, -2.1, Math.PI / 2 - 0.03], ['pickup', 0x8a3a2e, -55.2, 5.9, Math.PI], ['bus', 0xc8862a, -84.5, -4.5, Math.PI / 2 + 0.04],
+      ['kombi', 0x3a5a7a, -41.2, 4.6, Math.PI / 2], ['pickup', 0x9aa0a0, -76.6, 6.6, Math.PI - 0.1],
+    ]
+    for (const [kind, paint, x, z, yaw] of cars) {
+      stamp(props.vehicle(kind, paint), x, z, yaw)
+      colliders.add({ x, z, w: 1.9, d: 4.7, yaw })
+    }
+    // Strommasten an der Südseite, Leitungen hängen durch.
+    const poles: [number, number][] = [[-148, 5.4], [-126, 6], [-104, 6.9], [-82, 6.2], [-63, 5.3], [-38, 6], [-20, 5.6]]
+    poles.forEach(([x, z], i) => {
+      stamp(props.powerPole(i % 2 === 0), x, z, 0)
+      colliders.add({ x, z, w: 0.4, d: 0.4, yaw: 0 })
+      if (i) stamp(props.wires([poles[i - 1][0], heightAt(poles[i - 1][0], poles[i - 1][1]), poles[i - 1][1]], [x, heightAt(x, z), z]), 0, 0, 0, 0)
+    })
+    // Lattenzäune vor den Gärten, Hecken zwischen den Grundstücken.
+    const pickets: Placement[] = [],
+      hedges: Placement[] = []
+    const run = (list: Placement[], ax: number, az: number, bx: number, bz: number) => {
+      const len = Math.hypot(bx - ax, bz - az),
+        n = Math.round(len / 2)
+      const yaw = -Math.atan2(bz - az, bx - ax)
+      for (let i = 0; i < n; i++) list.push([ax + ((bx - ax) * (i + 0.5)) / n, az + ((bz - az) * (i + 0.5)) / n, yaw, 1])
+      colliders.add({ x: (ax + bx) / 2, z: (az + bz) / 2, w: len, d: 0.3, yaw })
+    }
+    run(pickets, -72, -6.2, -67.8, -6.2)
+    run(pickets, -80.6, -6.4, -76.4, -6.2)
+    run(pickets, -52.6, -6.3, -47.6, -6.3)
+    run(pickets, -44.4, -6.3, -40.4, -6.3)
+    run(pickets, -50, 6.8, -46, 6.8)
+    run(pickets, -42, 6.9, -38, 6.9)
+    run(hedges, -53, -8, -53, -18)
+    run(hedges, -81, -7.5, -81, -17.5)
+    run(hedges, -65, 8.5, -65, 18.5)
+    run(hedges, -37.5, -8, -37.5, -18)
+    instances(props.picket(), pickets)
+    instancesOf(props.hedge(), hedges)
   }
 
   // Zäune, Tore, Gestrüpp.

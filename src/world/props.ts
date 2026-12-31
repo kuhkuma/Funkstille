@@ -1,5 +1,5 @@
 import type { BufferGeometry } from 'three'
-import { Mesh as Joinery, pitch, yaw, roll as rollBy } from '../gfx/mesh'
+import { Mesh as Joinery, pitch, yaw, roll as rollBy, type Parts } from '../gfx/mesh'
 
 // Eigene Modelle für Deichhaven: bemalte Klötze, flach schattiert, gedeckte Farben.
 const roll = rollBy(Math.PI / 2)
@@ -357,4 +357,104 @@ export function boat(paint: number, cabin = true): G {
     j.beam(0x25282e, [0, 3.4, 0.3], [-1.5, 1.6, -0.4], 0.04)
   } else j.block(0x3a2d24, [0, 0.62, 0], [1.4, 0.06, 0.3])
   return j.finish()
+}
+
+/** Geparkte Autos der 80er in allgemeiner Form: Kombi, Pick-up, Kleinbus. Front zeigt nach +z. */
+export function vehicle(kind: 'kombi' | 'pickup' | 'bus', paint: number): Parts {
+  const j = new Joinery(0.02, paint)
+  const glass = 0x1a2630,
+    chrome = 0xa8acb0
+  const L = kind === 'bus' ? 4.5 : 4.7,
+    W = 1.8
+  const wheels = (zs: number[]) => {
+    for (const z of zs) for (const q of [-1, 1]) {
+      j.round(0x14151a, [q * (W / 2 - 0.08), 0.33, z], 0.24, 0.33, 0.33, 12, rollBy(Math.PI / 2))
+      j.round(chrome, [q * (W / 2 + 0.03), 0.33, z], 0.03, 0.17, 0.17, 8, rollBy(Math.PI / 2))
+    }
+  }
+  const ends = (y: number) => {
+    j.block(chrome, [0, 0.42, L / 2 + 0.04], [W + 0.06, 0.14, 0.12])
+    j.block(chrome, [0, 0.42, -L / 2 - 0.04], [W + 0.06, 0.14, 0.12])
+    for (const q of [-1, 1]) {
+      j.block(0xd8d4c0, [q * 0.62, y, L / 2 + 0.02], [0.3, 0.16, 0.04])
+      j.block(0xc02a20, [q * 0.66, y, -L / 2 - 0.02], [0.3, 0.14, 0.04])
+      j.on('plain')
+    }
+    j.block(0x23262a, [0, y, L / 2 + 0.01], [0.8, 0.16, 0.03])
+  }
+  if (kind === 'kombi') {
+    j.block(paint, [0, 0.72, 0], [W, 0.56, L])
+    j.block(0x6a4a2e, [0, 0.72, -0.2], [W + 0.03, 0.26, L - 1.2])
+    j.block(paint, [0, 1.3, -0.55], [W - 0.2, 0.08, 3])
+    j.block(glass, [0, 1.13, -0.55], [W - 0.16, 0.3, 2.9])
+    for (const z of [0.9, -0.3, -1.4, -2.0]) for (const q of [-1, 1]) j.block(paint, [q * (W / 2 - 0.1), 1.13, z], [0.06, 0.3, 0.08])
+    j.block(glass, [0, 1.08, 1.02], [W - 0.2, 0.36, 0.06], pitch(-0.5))
+    for (const q of [-1, 1]) j.block(chrome, [q * 0.6, 1.38, -0.6], [0.04, 0.04, 2.2])
+    wheels([1.45, -1.45])
+    ends(0.78)
+  } else if (kind === 'pickup') {
+    j.block(paint, [0, 0.78, 0], [W, 0.56, L])
+    j.block(paint, [0, 1.36, 0.35], [W - 0.14, 0.08, 1.5])
+    j.block(glass, [0, 1.2, 0.35], [W - 0.1, 0.3, 1.44])
+    for (const z of [1.07, -0.37]) for (const q of [-1, 1]) j.block(paint, [q * (W / 2 - 0.08), 1.2, z], [0.07, 0.3, 0.07])
+    j.block(0x23262a, [0, 1.02, -1.4], [W - 0.24, 0.1, 1.7])
+    j.on('wood').block(0x7a6a50, [-0.3, 1.2, -1.5], [0.7, 0.5, 0.8])
+    j.on('plain')
+    wheels([1.5, -1.45])
+    ends(0.84)
+  } else {
+    j.block(paint, [0, 0.72, 0], [W, 0.6, L])
+    j.block(0xe0dccc, [0, 1.5, -0.05], [W, 0.96, L - 0.1])
+    j.block(glass, [0, 1.55, -0.05], [W + 0.02, 0.42, L - 0.6])
+    for (const z of [1.4, 0.4, -0.7, -1.8]) for (const q of [-1, 1]) j.block(0xe0dccc, [q * (W / 2), 1.55, z], [0.05, 0.44, 0.12])
+    j.block(glass, [0, 1.55, L / 2 - 0.04], [W - 0.3, 0.44, 0.05])
+    j.block(0xe0dccc, [0, 2.0, -0.05], [W - 0.1, 0.06, L - 0.3])
+    wheels([1.4, -1.4])
+    ends(0.8)
+  }
+  return j.parts({ ground: 0.9, floor: 0.6 })
+}
+/** Hölzerner Strommast mit Querträger und Trafo. Die Leitungen laufen entlang x. */
+export function powerPole(transformer = false): Parts {
+  const j = new Joinery(0.06, 17)
+  j.on('bark').round(0x4a3e34, [0, 4.6, 0], 9.2, 0.16, 0.11, 8)
+  j.on('wood').block(0x4a3e34, [0, 8.5, 0], [0.12, 0.14, 2.4])
+  j.block(0x4a3e34, [0, 7.6, 0], [0.1, 0.12, 1.5])
+  j.on('plain')
+  for (const z of [-1.05, -0.4, 0.4, 1.05]) j.round(0x6a8a8a, [0, 8.68, z], 0.2, 0.05, 0.04, 6)
+  if (transformer) {
+    j.round(0x5a6266, [0.34, 6.6, 0], 1, 0.26, 0.26, 10)
+    j.round(0x4a5256, [0.34, 7.14, 0], 0.08, 0.28, 0.28, 10)
+  }
+  return j.parts()
+}
+/** Durchhängende Leitungen zwischen zwei Masten. */
+export function wires(a: [number, number, number], b: [number, number, number]): Parts {
+  const j = new Joinery()
+  const N = 7
+  for (const [off, y] of [[-1.05, 8.75], [-0.4, 8.75], [0.4, 8.75], [1.05, 8.75], [-0.7, 7.7]] as const) {
+    let prev: [number, number, number] | undefined
+    for (let i = 0; i <= N; i++) {
+      const t = i / N
+      const p: [number, number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + y - Math.sin(t * Math.PI) * 0.9, a[2] + (b[2] - a[2]) * t + off]
+      if (prev) j.tube(0x15171a, prev, p, 0.04, 0.04, 4)
+      prev = p
+    }
+  }
+  return j.parts()
+}
+/** Ein Feld Lattenzaun (2 m), entlang x. */
+export function picket(): G {
+  const j = new Joinery(0.05, 3)
+  for (const y of [0.3, 0.75]) j.block(0xe4e0d4, [0, y, 0], [2, 0.07, 0.04])
+  for (let i = 0; i < 8; i++) j.block(0xe4e0d4, [-0.875 + i * 0.25, 0.5, 0.04], [0.13, 1, 0.03])
+  j.block(0xe4e0d4, [-1, 0.55, 0], [0.1, 1.1, 0.1])
+  return j.finish()
+}
+/** Ein Stück geschnittene Hecke (2 m), entlang x. */
+export function hedge(): Parts {
+  const j = new Joinery(0.1, 5)
+  j.on('leaf')
+  for (let i = 0; i < 4; i++) j.ball([0x2a4a30, 0x34522e, 0x2f4a34, 0x3a5a30][i], [-0.75 + i * 0.5, 0.6, 0], [0.48, 0.62, 0.5])
+  return j.parts({ ground: 1, floor: 0.6 })
 }

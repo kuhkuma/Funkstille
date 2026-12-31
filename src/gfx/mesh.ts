@@ -11,7 +11,7 @@ const box = new BoxGeometry().toNonIndexed()
 const rock = new IcosahedronGeometry(1)
 rock.computeVertexNormals()
 // Weiche Kugel: Normalen zeigen vom Mittelpunkt weg.
-const sphere = new IcosahedronGeometry(1, 1)
+const sphere = new IcosahedronGeometry(1, 2)
 sphere.setAttribute('normal', sphere.getAttribute('position').clone())
 const lathes = new Map<number, BufferGeometry>()
 // Keil: Dreiecksprisma, First entlang z, Grundfläche bei y = 0.

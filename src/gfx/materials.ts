@@ -18,6 +18,8 @@ export const light = {
   uTorch: { value: new T.Vector4(0, 0, 0, 20) },
   uTorchDir: { value: new T.Vector3(0, 0, 1) },
   uTorchPower: { value: 0 },
+  /** Standort der Spielfigur: Was zwischen ihr und der Kamera steht, wird durchsichtig gerastert. */
+  uFocus: { value: new T.Vector3(0, -999, 0) },
 }
 
 const vertexHead = 'varying vec3 vWPos;\nvarying vec3 vWN;\n'
@@ -36,6 +38,7 @@ const fragmentHead = `
   uniform vec4 uLamps[${LAMPS}];
   uniform vec3 uLampColor, uTorchDir;
   uniform vec4 uTorch;
+  uniform vec3 uFocus;
   varying vec3 vWPos;
   varying vec3 vWN;
 `
@@ -79,6 +82,17 @@ export function lit<M extends T.Material>(m: M, look: Look = 'world') {
     Object.assign(shader.uniforms, light)
     shader.vertexShader = vertexHead + shader.vertexShader.replace('#include <project_vertex>', vertexBody)
     let f = fragmentHead + shader.fragmentShader
+    if (look !== 'figure')
+      f = f.replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        if (vWPos.y > uFocus.y - .4) {
+          vec3 cf = uFocus - cameraPosition; float cl = length(cf); cf /= cl;
+          vec3 cp = vWPos - cameraPosition; float ct = dot(cp, cf);
+          float cut = (1. - smoothstep(3., 3.9, length(cp - cf * ct))) * step(ct, cl - 2.2);
+          if (cut > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .98 + .01) discard;
+        }`,
+      )
     if (look === 'window')
       f = f.replace('#include <color_fragment>', 'vec3 fsPane = diffuseColor.rgb * vColor.rgb; diffuseColor.rgb = fsPane * .1;')
     f = f.replace(

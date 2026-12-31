@@ -10,7 +10,7 @@ export interface Lot {
   x: number
   z: number
   yaw: number
-  variant?: 0 | 1 | 2
+  variant?: number
 }
 export const LOTS: Lot[] = [
   { id: 'rathaus', kind: 'townhall', x: -15, z: -27, yaw: 0 },
@@ -21,14 +21,14 @@ export const LOTS: Lot[] = [
   { id: 'buchladen', kind: 'bookshop', x: 27, z: 9, yaw: -H },
   { id: 'apotheke', kind: 'apothecary', x: 14, z: 26, yaw: Math.PI },
   { id: 'blumen', kind: 'florist', x: -14, z: 26, yaw: Math.PI },
-  { id: 'w1', kind: 'cottage', x: -46, z: -12, yaw: 0 },
+  { id: 'w1', kind: 'cottage', x: -46, z: -12.5, yaw: -0.07, variant: 3 },
   { id: 'zuhause', kind: 'cottage', x: -60, z: -12, yaw: 0 },
-  { id: 'w3', kind: 'fisher', x: -74, z: -12, yaw: 0 },
-  { id: 'w4', kind: 'cottage', x: -88, z: -12, yaw: 0, variant: 2 },
-  { id: 'w5', kind: 'cottage', x: -44, z: 12, yaw: Math.PI, variant: 2 },
-  { id: 'w6', kind: 'cottage', x: -58, z: 12, yaw: Math.PI, variant: 1 },
-  { id: 'w7', kind: 'cottage', x: -72, z: 12, yaw: Math.PI, variant: 1 },
-  { id: 'w8', kind: 'fisher', x: -86, z: 12, yaw: Math.PI, variant: 1 },
+  { id: 'w3', kind: 'cottage', x: -74, z: -13, yaw: 0.09, variant: 5 },
+  { id: 'w4', kind: 'cottage', x: -88, z: -12, yaw: -0.05, variant: 2 },
+  { id: 'w5', kind: 'cottage', x: -44, z: 13, yaw: Math.PI + 0.06, variant: 4 },
+  { id: 'w6', kind: 'cottage', x: -58, z: 12.5, yaw: Math.PI - 0.08, variant: 1 },
+  { id: 'w7', kind: 'cottage', x: -72, z: 13.5, yaw: Math.PI + 0.1, variant: 6 },
+  { id: 'w8', kind: 'fisher', x: -86, z: 12.5, yaw: Math.PI - 0.06, variant: 1 },
   { id: 'kapelle', kind: 'chapel', x: -42, z: -35, yaw: 0 },
   { id: 'gasthaus', kind: 'inn', x: 44, z: -12, yaw: 0 },
   { id: 'e2', kind: 'cottage', x: 58, z: -12, yaw: 0, variant: 1 },
@@ -54,7 +54,7 @@ const ASPHALT = 0x3d4149,
 export const ROADS: Road[] = [
   { pts: [[-17, 0], [17, 0]], w: 30, color: 0x7c766d },
   { pts: [[80, -5], [122, -5]], w: 18, color: 0x726d63 },
-  { pts: [[-150, 0], [-18, 0]], w: 6, color: ASPHALT },
+  { pts: [[-150, 0], [-128, 0.6], [-108, 1.4], [-92, 1.1], [-76, 0.2], [-62, -0.2], [-48, 0.6], [-34, 0.5], [-18, 0]], w: 6, color: ASPHALT },
   { pts: [[18, 0], [150, 0]], w: 6, color: ASPHALT },
   { pts: [[0, -52], [0, -16.5]], w: 6, color: ASPHALT },
   { pts: [[0, 16.5], [0, 48]], w: 6, color: ASPHALT },

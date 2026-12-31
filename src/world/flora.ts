@@ -12,6 +12,21 @@ const BARK = 0x4a3a30,
   LEAF = [0x2f5a38, 0x284c32, 0x3a6a3e, 0x4a6a34],
   PALE = 0xb9b7a8
 
+const AUTUMN = [0xc8641e, 0xb84a1e, 0xd89a2a, 0x9a3a1e, 0xc8822a, 0x6a6a2a]
+
+/** Großer Gartenbaum im Herbstlaub. `tone` wählt die Färbung: 0 orange, 1 rot, 2 gelb. */
+export function autumnTree(tone: number): Parts {
+  const j = new Mesh(0.1, 91 + tone * 13)
+  const rng = random(500 + tone * 77)
+  const colors = [[0xc8641e, 0xd8822a, 0xb8541e], [0xa8341e, 0xb84a22, 0x8a2a1c], [0xd8a82a, 0xc8922a, 0xe0b840]][tone % 3]
+  j.on('bark').round(0x4a3a30, [0, 2, 0], 4, 0.5, 0.34, 9)
+  for (const [x, y, z] of [[2.2, 6, 0.4], [-2, 5.8, -0.8], [0.3, 6.4, 2], [-0.6, 6.6, -2], [0.2, 7.4, 0]]) j.tube(0x4a3a30, [0, 3.6, 0], [x, y, z], 0.24, 0.1, 6)
+  j.on('leaf')
+  for (const [x, y, z, r] of [[0, 7.6, 0, 2.9], [2.6, 6.6, 0.5, 2.2], [-2.4, 6.4, -0.9, 2.2], [0.4, 6.6, 2.4, 2], [-0.7, 6.8, -2.4, 2], [1.4, 8.6, -0.8, 1.9], [-1.5, 8.4, 1, 1.8], [2, 5.4, -1.8, 1.5], [-2.2, 5.2, 1.6, 1.5]])
+    j.ball(colors[Math.floor(rng() * 3)], [x, y, z], [r, r * 0.82, r], yaw(rng() * 3))
+  return j.parts({ ground: 5, floor: 0.7 })
+}
+
 export function flora(kind: FloraKind): Parts {
   const j = new Mesh(0.1, kind.length * 31)
   const rng = random(kind.length * 977 + kind.charCodeAt(0))
@@ -33,7 +48,7 @@ export function flora(kind: FloraKind): Parts {
       j.tube(BARK, [0, 2.6, 0], [1.5, 4.4, 0.3], 0.2, 0.1, 6)
       j.tube(BARK, [0, 2.4, 0], [-1.3, 4.2, -0.5], 0.2, 0.1, 6)
       j.tube(BARK, [0, 2.8, 0], [0.2, 4.8, 1.1], 0.16, 0.08, 6)
-      crown([[0.2, 5.6, 0.1, 2.3], [1.9, 5, 0.4, 1.7], [-1.7, 4.9, -0.6, 1.7], [0.3, 5, 1.7, 1.5], [0.6, 6.6, -0.6, 1.5], [-0.6, 5.2, -1.6, 1.4]], LEAF)
+      crown([[0.2, 5.6, 0.1, 2.3], [1.9, 5, 0.4, 1.7], [-1.7, 4.9, -0.6, 1.7], [0.3, 5, 1.7, 1.5], [0.6, 6.6, -0.6, 1.5], [-0.6, 5.2, -1.6, 1.4]], AUTUMN)
       break
     }
     case 'birch': {
@@ -41,12 +56,12 @@ export function flora(kind: FloraKind): Parts {
       j.tube(PALE, [0.2, 3, 0], [0.5, 6, 0.1], 0.12, 0.06, 7)
       j.on('plain')
       for (const y of [0.9, 1.9, 3.3, 4.4]) j.block(0x23211f, [0.08 + y * 0.07, y, 0.1], [0.14, 0.07, 0.08])
-      crown([[0.6, 6.2, 0.1, 1.3], [0, 5.2, 0.5, 1.0], [1.1, 5.2, -0.4, 1.0], [0.3, 4.4, -0.5, 0.8]], [0x4a6a3a, 0x58783e, 0x3e5a34], 0.95)
+      crown([[0.6, 6.2, 0.1, 1.3], [0, 5.2, 0.5, 1.0], [1.1, 5.2, -0.4, 1.0], [0.3, 4.4, -0.5, 0.8]], [0xc8a02a, 0xd8b43a, 0xb08a24], 0.95)
       break
     }
     case 'apple': {
       j.on('bark').tube(BARK, [0, 0, 0], [0.2, 1.7, 0], 0.22, 0.16, 7)
-      crown([[0.3, 3, 0, 1.5], [1.2, 2.7, 0.4, 1.0], [-0.7, 2.8, -0.4, 1.0]], [0x2c5236, 0x36603c])
+      crown([[0.3, 3, 0, 1.5], [1.2, 2.7, 0.4, 1.0], [-0.7, 2.8, -0.4, 1.0]], [0x8a7a2a, 0xa8642a, 0x5a6a30])
       j.on('plain')
       for (let i = 0; i < 7; i++) j.ball(0xa03a2e, [0.3 + Math.cos(i * 2.2) * 1.3, 2.8 + Math.sin(i * 3.1) * 0.7, Math.sin(i * 2.2) * 1.2], [0.08, 0.08, 0.08])
       break

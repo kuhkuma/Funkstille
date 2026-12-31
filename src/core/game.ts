@@ -36,6 +36,11 @@ export function startGame(canvas: HTMLCanvasElement) {
   const camera = new T.PerspectiveCamera(42, 1, 1, 700)
   const focus = new T.Vector3()
   const post = createPost(renderer, scene, camera)
+  const coneMat = new T.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.05, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false })
+  const cone = new T.Mesh(new T.ConeGeometry(3.4, 10, 20, 1, true).translate(0, -5, 0).rotateX(-Math.PI / 2 - 0.1), coneMat)
+  cone.renderOrder = 6
+  cone.visible = false
+  scene.add(cone)
 
   let s: Save = newSave()
   let slot = 0
@@ -82,7 +87,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     const fig = new Figure(world, 0, 1.25, { material: shadeMat, shadow: false })
     for (const side of [-1, 1]) {
       const eye = new T.Mesh(new T.BoxGeometry(0.07, 0.05, 0.04), eyeMat)
-      eye.position.set(side * 0.09, 2.56, 0.26)
+      eye.position.set(side * 0.135, 3.84, 0.39)
+      eye.scale.setScalar(1.5)
       fig.group.add(eye)
     }
     return { fig, hx, hz, r, from, x: hx, z: hz, tx: hx, tz: hz, wait: 0, chase: false }
@@ -410,7 +416,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const leader = kids[s.char]
     leader.group.position.set(pos.x, heightAt(pos.x, pos.z), pos.z)
     leader.group.visible = !hidden
-    leader.animate(dt, pos.speed, s.biking)
+    leader.animate(dt, pos.speed, s.biking, radio.clarity > 0.25)
     const tobiAway = !!s.flags.tobi_wartet && !s.flags.ende
     const line: Figure[] = []
     for (const c of CHARS) {
@@ -682,13 +688,24 @@ export function startGame(canvas: HTMLCanvasElement) {
       marker.scale.setScalar(1 + Math.sin(time * 4) * 0.15)
     }
     pointer.visible = running && !hidden
-    pointer.position.set(pos.x, heightAt(pos.x, pos.z) + 2.05 + Math.sin(time * 4) * 0.06, pos.z)
+    pointer.position.set(pos.x, heightAt(pos.x, pos.z) + 2.75 + Math.sin(time * 4) * 0.06, pos.z)
     pointer.rotation.y = time * 2
-    const lampOn = running && s.lamp && !hidden
+    // Am Rad brennt bei Dunkelheit die Fahrradlampe – nur fürs Auge, die Regeln ändert das nicht.
+    const bikeLamp = running && s.biking && !hidden && atmo.night + drueben > 0.3
+    const lampOn = (running && s.lamp && !hidden) || bikeLamp
     const fwd = kids[s.char].yaw
     // Taschenlampe: ein Lichtkegel in Blickrichtung, gerechnet im Shader.
     light.uTorchPower.value += ((lampOn ? 1.5 + atmo.night * 1.6 + drueben * 1.2 : 0) - light.uTorchPower.value) * Math.min(1, dt * 12)
-    light.uTorch.value.set(pos.x, heightAt(pos.x, pos.z) + 1.1, pos.z, 24)
+    light.uTorch.value.set(pos.x, heightAt(pos.x, pos.z) + 1.4, pos.z, 24)
+    light.uFocus.value.set(pos.x, running ? heightAt(pos.x, pos.z) + 1.2 : -999, pos.z)
+    // Sichtbarer Lichtkegel in Dunst und Nebel.
+    cone.visible = light.uTorchPower.value > 0.05
+    cone.position.set(pos.x, heightAt(pos.x, pos.z) + 1.4, pos.z)
+    cone.rotation.y = fwd
+    coneMat.opacity = Math.min(0.09, light.uTorchPower.value * 0.03)
+    // Ist ein Schatten nah, flackern die Lichter.
+    let dread = 0
+    if (s.world === 'drueben' || drueben > 0.2) for (const sh of shades) if (sh.fig.group.visible) dread = Math.max(dread, 1 - Math.hypot(pos.x - sh.x, pos.z - sh.z) / 22)
     light.uTorchDir.value.set(Math.sin(fwd), -0.12, Math.cos(fwd)).normalize()
 
     // Kamera.
@@ -702,10 +719,11 @@ export function startGame(canvas: HTMLCanvasElement) {
     }
     const portrait = camera.aspect < 1 ? 1.35 : 1
     camSpeed += (pos.speed - camSpeed) * Math.min(1, dt * 1.5)
-    const dist = (running ? 19 + camSpeed * 0.7 : 60) * ui.input.zoom * portrait
-    camera.position.set(focus.x, focus.y + dist * 0.86, focus.z + dist * 0.52)
-    camera.lookAt(focus.x, focus.y + 1, focus.z - 1.5)
-    atmo.update(dt, running ? tide.day : 0.72, drueben, focus, running && s.flags.springflut && !s.flags.station_aus ? 1 : 0)
+    // Flacher Blick (rund 42 Grad), damit man Fassaden und Lichter sieht statt nur Dächer.
+    const dist = (running ? 16 + camSpeed * 0.6 : 60) * ui.input.zoom * portrait
+    camera.position.set(focus.x, focus.y + dist * 0.67, focus.z + dist * 0.74)
+    camera.lookAt(focus.x, focus.y + 1.6, focus.z - 1)
+    atmo.update(dt, running ? tide.day : 0.72, drueben, focus, running && s.flags.springflut && !s.flags.station_aus ? 1 : 0, dread)
 
     if (running)
       ui.hud({
