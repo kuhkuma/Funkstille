@@ -1,12 +1,14 @@
 import * as T from 'three'
-import { lit } from '../gfx/materials'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { createMaterials, lit } from '../gfx/materials'
+import type { Parts, Surface } from '../gfx/mesh'
 import type { Save, WorldId } from '../core/types'
 import { Colliders } from './collide'
 import { flora, isFlora, leans } from './flora'
 import { house } from './houses'
 import { BEACONS, DISHES, FENCES, HIDES, LOTS, P, ROADS, scatter, type Placement } from './layout'
 import * as props from './props'
-import { AREAS, buildGround, buildRoads, heightAt } from './terrain'
+import { AREAS, buildGround, buildRoads, heightAt, type Road } from './terrain'
 
 export interface Toggle {
   obj: T.Object3D
@@ -18,8 +20,9 @@ export type World = ReturnType<typeof buildWorld>
 
 export function buildWorld() {
   const scene = new T.Scene()
-  const solid = lit(new T.MeshLambertMaterial({ vertexColors: true }))
-  const glass = lit(new T.MeshLambertMaterial({ vertexColors: true }), 'window')
+  const mats = createMaterials()
+  const solid = mats.plain,
+    glass = mats.glow
   /** Lichtpunkte [x, y, z, Reichweite] und Lichthöfe [x, y, z, Größe]. */
   const lights: [number, number, number, number][] = []
   const halos: [number, number, number, number][] = []
@@ -27,11 +30,31 @@ export function buildWorld() {
   const toggles: Toggle[] = []
   const dummy = new T.Object3D()
 
-  scene.add(buildGround(solid), buildRoads(ROADS, solid))
+  // Boden, Plätze, Gehwege, Straßen und gelbe Mittelstreifen.
+  const isStreet = (r: Road) => r.w >= 5 && r.w <= 6 && r.color === ROADS[2].color
+  const walks: Road[] = [],
+    dashes: Road[] = []
+  for (const r of ROADS.filter(isStreet)) {
+    dashes.push({ pts: r.pts, w: 0.16, color: 0xd8b84a, dash: true })
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, az] = r.pts[i - 1],
+        [bx, bz] = r.pts[i]
+      const len = Math.hypot(bx - ax, bz - az)
+      const ox = (-(bz - az) / len) * (r.w / 2 + 1),
+        oz = ((bx - ax) / len) * (r.w / 2 + 1)
+      for (const q of [-1, 1]) walks.push({ pts: [[ax + ox * q, az + oz * q], [bx + ox * q, bz + oz * q]], w: 2, color: 0xa9a79f })
+    }
+  }
+  scene.add(
+    buildGround(mats.ground),
+    buildRoads([...walks, ...ROADS.filter((r) => r.w > 10)], mats.concrete, 0),
+    buildRoads(ROADS.filter((r) => r.w <= 10), mats.asphalt, 2),
+    buildRoads(dashes, mats.plain, 4),
+  )
 
   const water = new T.Mesh(
     new T.PlaneGeometry(700, 330).rotateX(-Math.PI / 2),
-    lit(new T.MeshLambertMaterial({ color: 0x1d3a44, transparent: true, opacity: 0.9 })),
+    lit(new T.MeshStandardMaterial({ color: 0x2a5a66, transparent: true, opacity: 0.88, roughness: 0.12 })),
   )
   water.position.set(0, -2, -225)
   scene.add(water)
@@ -60,12 +83,26 @@ export function buildWorld() {
     return m
   }
 
+  // Alles Feste wird je Oberfläche zu einer einzigen Geometrie verschmolzen.
+  const fixed = new Map<Surface, T.BufferGeometry[]>()
+  const move = new T.Matrix4()
+  function stamp(parts: Parts, x: number, z: number, yaw = 0, y = heightAt(x, z)) {
+    move.makeRotationY(yaw).setPosition(x, y, z)
+    for (const [surface, g] of Object.entries(parts) as [Surface, T.BufferGeometry][]) {
+      g.applyMatrix4(move)
+      if (!fixed.has(surface)) fixed.set(surface, [])
+      fixed.get(surface)!.push(g)
+    }
+  }
+  function instancesOf(parts: Parts, entries: Placement[]) {
+    for (const [surface, g] of Object.entries(parts) as [Surface, T.BufferGeometry][]) instances(g, entries, mats[surface], surface !== 'glow' && surface !== 'window')
+  }
+
   // Häuser.
   let beamAt = new T.Vector3()
   const lots = LOTS.map((lot, i) => {
     const model = house(lot.kind, 4711 + i * 97, lot.variant ?? 0)
-    place(model.solid, lot.x, lot.z, lot.yaw)
-    place(model.glass, lot.x, lot.z, lot.yaw, glass).castShadow = false
+    stamp(model.parts, lot.x, lot.z, lot.yaw)
     colliders.add({ x: lot.x, z: lot.z, w: model.w + 0.3, d: model.d + 0.3, yaw: lot.yaw })
     const y = heightAt(lot.x, lot.z)
     if (model.glow) {
@@ -104,7 +141,7 @@ export function buildWorld() {
     if (isFlora(kind)) {
       // Bäume beugen sich alle nach Osten: nur leicht verdrehen.
       const list = leans(kind) ? entries.map(([x, z, yaw, sc]): Placement => [x, z, (yaw % 0.7) - 0.35, sc]) : entries
-      instances(flora(kind), list)
+      instancesOf(flora(kind), list)
     } else if (furniture[kind]) {
       const model = furniture[kind]()
       if ('solid' in model) {
@@ -117,7 +154,7 @@ export function buildWorld() {
   }
 
   // Zäune, Tore, Gestrüpp.
-  const fenceGeo = { wire: props.fence('wire'), wood: props.fence('wood'), junk: props.fence('junk'), brush: flora('shrub') }
+  const fenceGeo = { wire: props.fence('wire'), wood: props.fence('wood'), junk: props.fence('junk'), brush: flora('shrub').leaf! }
   for (const f of FENCES) {
     const entries: Placement[] = []
     for (let i = 1; i < f.pts.length; i++) {
@@ -133,7 +170,7 @@ export function buildWorld() {
       const thick = f.kind === 'brush' ? 1.5 : f.kind === 'junk' ? 1.4 : 0.3
       colliders.add({ x: (ax + bx) / 2, z: (az + bz) / 2, w: len, d: thick, yaw, pass: f.pass, off: f.off })
     }
-    const mesh = instances(fenceGeo[f.kind], entries)
+    const mesh = instances(fenceGeo[f.kind], entries, f.kind === 'brush' ? mats.leaf : solid)
     if (f.off) toggles.push({ obj: mesh, off: f.off })
     if (f.gate && f.kind === 'junk') mesh.visible = false // das Rohr bleibt als Lücke sichtbar
   }
@@ -220,6 +257,14 @@ export function buildWorld() {
     return g
   })
 
+  for (const [surface, list] of fixed) {
+    const mesh = new T.Mesh(mergeGeometries(list), mats[surface])
+    mesh.castShadow = surface !== 'window' && surface !== 'glow'
+    mesh.receiveShadow = true
+    scene.add(mesh)
+    for (const g of list) g.dispose()
+  }
+
   let level = -2
   function setWater(y: number, drueben: boolean) {
     level = y
@@ -236,7 +281,7 @@ export function buildWorld() {
       t.obj.visible = (!t.on || !!save.flags[t.on]) && (!t.off || !save.flags[t.off]) && (!t.world || t.world === save.world)
   }
   return {
-    scene, solid, glass, colliders, toggles, lots, lamps, lights, halos, beam, dishes, portal, beaconLights, boats,
+    scene, solid, glass, mats, colliders, toggles, lots, lamps, lights, halos, beam, dishes, portal, beaconLights, boats,
     groundAt: heightAt,
     place, instances, setWater, refresh,
     get waterY() {

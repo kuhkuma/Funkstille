@@ -5,19 +5,19 @@ import type { World } from './scene'
 type Key = { at: number; sun: number; power: number; sky: number; fill: number; bg: number; glow: number }
 // Tageslauf: 0 = Mitternacht, 0.5 = Mittag. Auch der Tag bleibt verhangen und grau,
 // die Dämmerung ist lang, nachts tragen Laternen und Fenster das Bild.
-const night: Omit<Key, 'at'> = { sun: 0x7f9fdc, power: 1.25, sky: 0x4a66a0, fill: 1.5, bg: 0x0d1826, glow: 1 }
+const night: Omit<Key, 'at'> = { sun: 0x6a8ad0, power: 2.3, sky: 0x3a5a98, fill: 2.0, bg: 0x0a1420, glow: 1 }
 const keys: Key[] = [
   { at: 0, ...night },
   { at: 0.2, ...night },
-  { at: 0.26, sun: 0xe09a78, power: 2.0, sky: 0x7c7e98, fill: 1.5, bg: 0x4a4a5a, glow: 0.7 },
-  { at: 0.32, sun: 0xf0e2c4, power: 3.1, sky: 0x8ea6c0, fill: 1.55, bg: 0x7f9299, glow: 0.1 },
-  { at: 0.66, sun: 0xf2dcb4, power: 3.1, sky: 0x90a4b8, fill: 1.55, bg: 0x83928f, glow: 0.1 },
-  { at: 0.76, sun: 0xf0823c, power: 2.6, sky: 0x86709a, fill: 1.5, bg: 0x543a44, glow: 0.75 },
-  { at: 0.85, ...night },
+  { at: 0.26, sun: 0xff9a68, power: 5.5, sky: 0x7088c8, fill: 2.4, bg: 0x4a4258, glow: 0.7 },
+  { at: 0.32, sun: 0xffe6c0, power: 6.2, sky: 0x9ab4dc, fill: 2.5, bg: 0x9cb2c0, glow: 0.05 },
+  { at: 0.62, sun: 0xffdca8, power: 6.4, sky: 0x94acd8, fill: 2.5, bg: 0xa0b0b8, glow: 0.05 },
+  { at: 0.74, sun: 0xff9a58, power: 7, sky: 0x7088c8, fill: 2.6, bg: 0x4a3a50, glow: 0.8 },
+  { at: 0.84, ...night },
   { at: 1, ...night },
 ]
 // Drüben: fahl, kalt, ohne ein einziges brennendes Licht.
-const there = { sun: 0x9fb2c8, power: 0.75, sky: 0x8c9fb0, fill: 1.15, bg: 0x5f6f78 }
+const there = { sun: 0x9fb2c8, power: 2.2, sky: 0x8c9fb0, fill: 2.4, bg: 0x5f6f78 }
 
 const soft = (color: T.IUniform, power: T.IUniform, additive: boolean) =>
   new T.ShaderMaterial({
@@ -81,6 +81,36 @@ export function createAtmosphere(world: World, renderer: T.WebGLRenderer, shadow
   wisps.renderOrder = 4
   scene.add(wisps)
 
+  // Regen: fällt nachts und bei Sturm, die Tropfen bewegt der Shader.
+  const R = shadows ? 1800 : 700
+  const drops = new Float32Array(R * 6),
+    seeds = new Float32Array(R * 2)
+  for (let i = 0; i < R; i++) {
+    const x = (Math.random() - 0.5) * 60,
+      y = Math.random() * 22,
+      z = (Math.random() - 0.5) * 60
+    drops.set([x, y, z, x, y, z], i * 6)
+    seeds.set([0, 1], i * 2)
+  }
+  const rainGeo = new T.BufferGeometry()
+  rainGeo.setAttribute('position', new T.BufferAttribute(drops, 3))
+  rainGeo.setAttribute('end', new T.BufferAttribute(seeds, 1))
+  const rainU = { uTime: { value: 0 }, uPower: { value: 0 } }
+  const rain = new T.LineSegments(
+    rainGeo,
+    new T.ShaderMaterial({
+      uniforms: rainU,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `attribute float end; uniform float uTime;
+        void main(){ vec3 p=position; p.y=mod(p.y-uTime*24.,22.)-end*.7; p.x+=end*.08;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+      fragmentShader: 'uniform float uPower; void main(){ gl_FragColor=vec4(.7,.8,.95,.3*uPower); }',
+    }),
+  )
+  rain.frustumCulled = false
+  scene.add(rain)
+
   // Schwebeteilchen im Drüben.
   const N = 420,
     span = 70
@@ -102,7 +132,8 @@ export function createAtmosphere(world: World, renderer: T.WebGLRenderer, shadow
     time = 0
   let glow = 0
   const order = world.lights.map((_, i) => i)
-  function update(dt: number, day: number, drueben: number, focus: T.Vector3) {
+  let wet = 0
+  function update(dt: number, day: number, drueben: number, focus: T.Vector3, storm = 0) {
     time += dt
     let i = 0
     while (keys[i + 1].at <= day) i++
@@ -121,12 +152,22 @@ export function createAtmosphere(world: World, renderer: T.WebGLRenderer, shadow
     fog.near = 34 - 8 * glow - 22 * drueben
     fog.far = 250 - 70 * glow - 165 * drueben
     light.uDrueben.value = drueben
-    light.uGlow.value = glow * 1.25
+    light.uGlow.value = 0.25 + glow * 2.6
     // Laternen flackern ganz leicht, das hält die Nacht lebendig.
-    light.uLampPower.value = glow * (3.2 + Math.sin(time * 9) * 0.03 + Math.sin(time * 23) * 0.02)
-    haloPower.value = glow * 0.75
+    light.uLampPower.value = glow * (5 + Math.sin(time * 9) * 0.03 + Math.sin(time * 23) * 0.02)
+    haloPower.value = glow * 0.35
     wispColor.value.copy(bg).lerp(a.setHex(0xd4dee4), 0.55 + drueben * 0.15)
-    wispPower.value = 0.3 + drueben * 0.2
+    wispPower.value = 0.16 + drueben * 0.3
+    // Nachts und bei Sturm regnet es, die Straßen werden nass und spiegeln.
+    const raining = Math.max(storm, Math.min(1, Math.max(0, glow - 0.55) * 4)) * (1 - drueben)
+    wet += (raining - wet) * Math.min(1, dt * 0.5)
+    light.uWet.value = wet
+    world.mats.asphalt.roughness = 0.85 - wet * 0.55
+    world.mats.concrete.roughness = 0.8 - wet * 0.4
+    rainU.uTime.value = time
+    rainU.uPower.value = raining
+    rain.visible = raining > 0.02
+    rain.position.set(focus.x, focus.y - 1, focus.z)
 
     // Die acht nächsten Lichtpunkte gehen an den Shader.
     lampClock -= dt

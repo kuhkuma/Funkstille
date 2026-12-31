@@ -50,8 +50,8 @@ export const waterLevel = (tide: number, spring: boolean) => -1.1 + tide * 1.5 +
 
 const C = (h: number) => new T.Color(h)
 const col = {
-  grass: C(0x547c51),
-  grass2: C(0x466a4d),
+  grass: C(0x5f8a4a),
+  grass2: C(0x4f7a44),
   dike: C(0x668958),
   crest: C(0xa19475),
   sand: C(0xbeb18d),
@@ -84,8 +84,8 @@ export function groundColor(x: number, z: number, out: T.Color) {
     return out.copy(col.dike).lerp(col.grass2, n * 0.6)
   }
   if (inRect(x, z, AREAS.scrap)) return out.copy(col.dirt).multiplyScalar(0.9 + n * 0.16)
-  if (z > 48) return out.copy(col.forest).lerp(col.forest2, smooth((z - 48) / 25) * (0.4 + n * 0.6)).multiplyScalar(0.94 + hash(x, z) * 0.12)
-  return out.copy(col.grass).lerp(col.grass2, n).multiplyScalar(0.95 + hash(x, z) * 0.1)
+  if (z > 48) return out.copy(col.forest).lerp(col.forest2, smooth((z - 48) / 25) * (0.4 + n * 0.6))
+  return out.copy(col.grass).lerp(col.grass2, n)
 }
 
 /** Flach schattierte Bodenfläche im 3-m-Raster. */
@@ -93,13 +93,16 @@ export function buildGround(material: T.Material) {
   const step = 3,
     pad = 60
   const pos: number[] = [],
-    colors: number[] = []
+    colors: number[] = [],
+    uvs: number[] = []
   const c = new T.Color()
+  // Farbe je Eckpunkt: weiche Übergänge statt harter Dreiecke.
   const tri = (a: number[], b: number[], d: number[]) => {
-    groundColor((a[0] + b[0] + d[0]) / 3, (a[2] + b[2] + d[2]) / 3, c)
     for (const p of [a, b, d]) {
+      groundColor(p[0], p[2], c)
       pos.push(p[0], p[1], p[2])
       colors.push(c.r, c.g, c.b)
+      uvs.push(p[0], p[2])
     }
   }
   const P = (x: number, z: number) => [x, heightAt(x, z), z]
@@ -115,20 +118,23 @@ export function buildGround(material: T.Material) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   g.computeVertexNormals()
   const mesh = new T.Mesh(g, material)
   mesh.receiveShadow = true
   return mesh
 }
 
-export type Road = { pts: [number, number][]; w: number; color: number }
-export function buildRoads(roads: Road[], material: T.Material) {
+export type Road = { pts: [number, number][]; w: number; color: number; dash?: boolean }
+/** Straßen als Bänder. `layer` hebt spätere Bänder minimal an, damit nichts flimmert. */
+export function buildRoads(roads: Road[], material: T.Material, layer = 0) {
   const pos: number[] = [],
-    colors: number[] = []
+    colors: number[] = [],
+    uvs: number[] = []
   const c = new T.Color()
   for (const [index, road] of roads.entries()) {
     c.set(road.color)
-    const lift = 0.05 + index * 0.006
+    const lift = 0.05 + layer * 0.03 + index * 0.004
     for (let i = 1; i < road.pts.length; i++) {
       const [ax, az] = road.pts[i - 1],
         [bx, bz] = road.pts[i]
@@ -137,7 +143,8 @@ export function buildRoads(roads: Road[], material: T.Material) {
       const nx = (-(bz - az) / len) * road.w * 0.5,
         nz = ((bx - ax) / len) * road.w * 0.5
       // Etwas überlappen, damit Knicke geschlossen bleiben.
-      for (let k = road.w > 10 ? 0 : -1; k < (road.w > 10 ? n : n + 1); k++) {
+      for (let k = road.w > 10 || road.dash ? 0 : -1; k < (road.w > 10 || road.dash ? n : n + 1); k++) {
+        if (road.dash && k % 4 > 1) continue
         const t0 = k / n,
           t1 = (k + 1) / n
         const q = [t0, t1].flatMap((t) => {
@@ -152,6 +159,7 @@ export function buildRoads(roads: Road[], material: T.Material) {
         for (const p of [q[0], q[1], q[3], q[0], q[3], q[2]]) {
           pos.push(p[0], p[1], p[2])
           colors.push(c.r * shade, c.g * shade, c.b * shade)
+          uvs.push(p[0], p[2])
         }
       }
     }
@@ -159,6 +167,7 @@ export function buildRoads(roads: Road[], material: T.Material) {
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   g.computeVertexNormals()
   const mesh = new T.Mesh(g, material)
   mesh.receiveShadow = true

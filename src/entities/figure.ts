@@ -1,6 +1,5 @@
 import * as T from 'three'
 import { Mesh } from '../gfx/mesh'
-import { lit } from '../gfx/materials'
 import { bike } from '../world/props'
 import type { World } from '../world/scene'
 
@@ -14,7 +13,6 @@ const HAIR = [0x3a2a20, 0x6a4a2a, 0x1f1c1a, 0x8a6a3a, 0x7a3a22, 0x9a9a94]
 let limbGeo: { leg: T.BufferGeometry; arm: (c: number) => T.BufferGeometry } | undefined
 let shadeGeo: { body: T.BufferGeometry; arm: T.BufferGeometry } | undefined
 let blobGeo: T.BufferGeometry | undefined
-let figureMat: T.Material | undefined
 const blobMat = new T.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.42, depthWrite: false })
 const arms = new Map<number, T.BufferGeometry>()
 
@@ -22,13 +20,14 @@ function torso(coat: number, hair: number, extra: Extra) {
   const j = new Mesh()
   const dark = new T.Color(coat).multiplyScalar(0.72).getHex()
   // Jacke: unten weit, oben schmal, mit Kragen und Saum.
-  j.round(coat, [0, 0.8, 0], 0.66, 0.29, 0.2, 6)
-  j.round(dark, [0, 0.49, 0], 0.07, 0.31, 0.3, 6)
-  j.round(dark, [0, 1.13, 0], 0.1, 0.19, 0.22, 6)
+  j.round(coat, [0, 0.8, 0], 0.66, 0.29, 0.2, 12)
+  j.ball(coat, [0, 1.1, 0], [0.21, 0.12, 0.2])
+  j.round(dark, [0, 0.49, 0], 0.07, 0.31, 0.3, 12)
+  j.round(dark, [0, 1.15, 0], 0.1, 0.17, 0.2, 12)
   j.block(dark, [0, 0.82, 0.25], [0.04, 0.6, 0.02])
   // Kopf und Haare.
-  j.facet(SKIN, [0, 1.38, 0], [0.25, 0.26, 0.24])
-  j.facet(hair, [0, 1.47, -0.04], [0.275, 0.23, 0.27])
+  j.ball(SKIN, [0, 1.38, 0], [0.25, 0.26, 0.24])
+  j.ball(hair, [0, 1.47, -0.04], [0.275, 0.23, 0.27])
   j.block(hair, [0, 1.53, 0.17], [0.34, 0.09, 0.1])
   for (const s of [-1, 1]) j.block(0x14161a, [s * 0.095, 1.38, 0.228], [0.05, 0.06, 0.03])
   if (extra === 'zoepfe') for (const s of [-1, 1]) {
@@ -54,15 +53,16 @@ function torso(coat: number, hair: number, extra: Extra) {
 }
 function limbs() {
   const leg = new Mesh()
-  leg.block(DENIM, [0, -0.2, 0], [0.11, 0.4, 0.12])
+  leg.round(DENIM, [0, -0.2, 0], 0.4, 0.07, 0.06, 8)
   leg.block(SHOE, [0, -0.42, 0.04], [0.13, 0.08, 0.22])
   return {
     leg: leg.finish(),
     arm(c: number) {
       if (!arms.has(c)) {
         const a = new Mesh()
-        a.block(c, [0, -0.2, 0], [0.1, 0.42, 0.11])
-        a.facet(SKIN, [0, -0.44, 0], [0.06, 0.06, 0.06])
+        a.round(c, [0, -0.2, 0], 0.42, 0.065, 0.055, 8)
+        a.ball(c, [0, 0, 0], [0.075, 0.075, 0.075])
+        a.ball(SKIN, [0, -0.44, 0], [0.06, 0.06, 0.06])
         arms.set(c, a.finish())
       }
       return arms.get(c)!
@@ -74,7 +74,7 @@ function shade() {
   const b = new Mesh()
   b.round(0xffffff, [0, 0.9, 0], 1.8, 0.1, 0.24, 6)
   b.round(0xffffff, [0, 0.12, 0], 0.24, 0.5, 0.12, 6)
-  b.facet(0xffffff, [0, 2.0, 0.03], [0.17, 0.26, 0.18])
+  b.ball(0xffffff, [0, 2.0, 0.03], [0.17, 0.26, 0.18])
   b.block(0xffffff, [0, 1.74, 0], [0.62, 0.1, 0.2])
   const a = new Mesh()
   a.beam(0xffffff, [0, 0, 0], [0, -0.75, 0.05], 0.08)
@@ -95,7 +95,7 @@ export class Figure {
     limbGeo ??= limbs()
     blobGeo ??= new T.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2)
     this.ghost = !!opts.material
-    const mat = opts.material ?? (figureMat ??= lit(new T.MeshLambertMaterial({ vertexColors: true }), 'figure'))
+    const mat = opts.material ?? world.mats.figure
     if (this.ghost) {
       shadeGeo ??= shade()
       this.body.add(new T.Mesh(shadeGeo.body, mat))
@@ -108,6 +108,7 @@ export class Figure {
     } else {
       const hair = HAIR[(tint >> 3) % HAIR.length]
       this.body.add(new T.Mesh(torso(tint, hair, opts.extra ?? 'none'), mat))
+      if (!this.ghost) this.body.traverse((o) => (o.castShadow = true))
       for (const side of [-1, 1]) {
         const leg = new T.Mesh(limbGeo.leg, mat)
         leg.position.set(side * 0.1, 0.46, 0)

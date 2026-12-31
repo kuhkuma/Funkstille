@@ -1,428 +1,579 @@
-import type { BufferGeometry, Vector3 } from 'three'
-import { Mesh, pitch, random, roll, yaw } from '../gfx/mesh'
+import { Mesh, pitch, random, roll, yaw, type Parts, type Surface } from '../gfx/mesh'
 
-// Deichhaven: schiefe, hohe Backsteinhäuser, geteerte Schuppen, Reetdächer.
-// Alles hier ist für dieses Spiel entworfen. Vorderseite zeigt nach +z.
+// Deichhaven sieht aus wie eine amerikanische Kleinstadt der 80er: Holzhäuser mit
+// Veranda und Garage, flache Ladenzeilen aus Backstein, Diner, Wasserturm.
+// Alle Bauten sind für dieses Spiel entworfen. Vorderseite zeigt nach +z.
 export const HOUSE_KINDS = [
   'townhall', 'firehouse', 'cafe', 'bakery', 'post', 'bookshop', 'apothecary', 'florist', 'cottage', 'fisher',
   'chapel', 'inn', 'workshop', 'school', 'boathouse', 'warehouse', 'tower', 'barn', 'mill',
 ] as const
 export type HouseKind = (typeof HOUSE_KINDS)[number]
 export interface House {
-  solid: BufferGeometry
-  glass: BufferGeometry
+  parts: Parts
   w: number
   d: number
-  /** Lichtpunkt vor der Tür (lokal), falls das Haus nachts nach außen leuchtet. */
+  /** Lichtpunkt vor der Tür (lokal x, y, z, Reichweite), falls das Haus nachts nach außen leuchtet. */
   glow?: [number, number, number, number]
 }
 
-const BRICK = [0x6b3a31, 0x744236, 0x5e352f, 0x7d4a38, 0x633f3a]
-const TAR = [0x25282e, 0x2c2a2b, 0x1f262b]
-const WHITE = [0x9c998d, 0x8f9390, 0xa39c8a]
-const FRAME = 0xbdb9aa
-const SLATE = [0x23262d, 0x2b2f38, 0x30292b]
-const TILE = [0x5a2f2a, 0x4c2b2b, 0x653629]
-const THATCH = [0x4b4733, 0x3f4030, 0x554c34]
-const STONE = 0x62615c
-const DOOR = [0x1f3a3a, 0x4a2622, 0x2a3348, 0x33302a, 0x24402f]
-const LIT = [0xffb45a, 0xffc878, 0xff9a4a, 0xffd9a0]
-const COLD = 0x8fb8ff
-const DARK = 0x0e151e
-const RUSTY = [0x4d5a55, 0x5f4636, 0x3f4a50]
+const SIDING = [0xd8cfae, 0x9fb0b4, 0xb9a06a, 0x7d8f6a, 0xa8785a, 0xc9c4b8, 0x8a5a48, 0x6f8898]
+const SHINGLE = [0x5a4e44, 0x474a52, 0x64564a, 0x6a463e]
+const BRICK = [0x9a5240, 0x8a4c3a, 0xa87a58, 0x7a4438]
+const TRIM = 0xe6e2d6
+const DOOR = [0x7a2a24, 0x2a4a5a, 0x3a5a3a, 0x5a4226, 0x24303a]
+const CONCRETE = 0xa9a79f
+const LEAF = [0x2c5236, 0x24452e, 0x36603c]
+const DARK = 0x10151c
+const IRON = 0x24272c
 
 class Site {
   j: Mesh
-  g = new Mesh()
   rng: () => number
   constructor(seed: number) {
     this.rng = random(seed)
-    this.j = new Mesh(0.07, seed)
+    this.j = new Mesh(0.05, seed)
   }
   pick<T>(list: readonly T[]) {
     return list[Math.floor(this.rng() * list.length)]
   }
   /** Fenster. `face`: 0 vorn, 1 rechts, 2 hinten, 3 links. */
-  win(x: number, y: number, z: number, w: number, h: number, face = 0, chance = 0.55, bars = true) {
+  win(x: number, y: number, z: number, w: number, h: number, face = 0, chance = 0.5, shutters = 0) {
+    const j = this.j
     const lit = this.rng() < chance
-    const col = lit ? (this.rng() < 0.08 ? COLD : this.pick(LIT)) : DARK
+    const k = Math.floor(this.rng() * 4)
+    const uv: [number, number, number, number] = [(k % 2) / 2, 0.5 - Math.floor(k / 2) / 2, (k % 2) / 2 + 0.5, 1 - Math.floor(k / 2) / 2]
     const s = face === 0 || face === 1 ? 1 : -1
+    j.on('plain')
     if (face % 2 === 0) {
-      this.j.block(FRAME, [x, y, z + s * 0.03], [w + 0.16, h + 0.16, 0.06])
-      this.g.block(col, [x, y, z + s * 0.07], [w, h, 0.04])
-      if (bars) {
-        this.j.block(FRAME, [x, y, z + s * 0.1], [0.05, h, 0.03])
-        this.j.block(FRAME, [x, y + h * 0.12, z + s * 0.1], [w, 0.05, 0.03])
-      }
+      j.block(TRIM, [x, y, z + s * 0.03], [w + 0.2, h + 0.2, 0.08])
+      j.block(TRIM, [x, y - h / 2 - 0.12, z + s * 0.08], [w + 0.34, 0.08, 0.2])
+      j.pane(lit ? 0xffffff : DARK, [x, y, z + s * 0.075], w, h, face, uv)
+      if (shutters) for (const q of [-1, 1]) j.block(shutters, [x + q * (w * 0.75 + 0.12), y, z + s * 0.04], [w * 0.46, h + 0.1, 0.05])
     } else {
-      this.j.block(FRAME, [x + s * 0.03, y, z], [0.06, h + 0.16, w + 0.16])
-      this.g.block(col, [x + s * 0.07, y, z], [0.04, h, w])
-      if (bars) this.j.block(FRAME, [x + s * 0.1, y, z], [0.03, h, 0.05])
+      j.block(TRIM, [x + s * 0.03, y, z], [0.08, h + 0.2, w + 0.2])
+      j.pane(lit ? 0xffffff : DARK, [x + s * 0.075, y, z], w, h, face, uv)
     }
   }
-  door(x: number, z: number, w = 1, h = 2.05, color = this.pick(DOOR)) {
-    this.j.block(FRAME, [x, h / 2, z + 0.02], [w + 0.2, h + 0.1, 0.06])
-    this.j.block(color, [x, h / 2 - 0.03, z + 0.06], [w, h - 0.06, 0.06])
-    this.j.block(0xb99a4a, [x + w * 0.32, h * 0.48, z + 0.1], [0.07, 0.07, 0.04])
-    this.j.block(STONE, [x, 0.07, z + 0.3], [w + 0.5, 0.14, 0.6])
-  }
-  walls(wall: number, w: number, h: number, d: number, y = 0) {
-    this.j.block(wall, [0, y + h / 2, 0], [w, h, d])
-    if (!y) this.j.block(STONE, [0, 0.18, 0], [w + 0.14, 0.36, d + 0.14])
+  door(x: number, z: number, color = this.pick(DOOR), w = 1, h = 2.1, y = 0) {
+    const j = this.j.on('plain')
+    j.block(TRIM, [x, y + h / 2 + 0.03, z + 0.02], [w + 0.24, h + 0.16, 0.08])
+    j.block(color, [x, y + h / 2, z + 0.07], [w, h, 0.06])
+    j.block(0xb8923a, [x + w * 0.34, y + h * 0.47, z + 0.12], [0.07, 0.07, 0.05])
   }
   /** Satteldach. `axis` z: Giebel zur Straße, x: Traufe zur Straße. */
-  roof(wall: number, cover: number, w: number, d: number, y: number, rise: number, axis: 'x' | 'z' = 'z', over = 0.32, thick = 0.16) {
-    const turn = axis === 'x' ? yaw(Math.PI / 2) : undefined
+  roof(wall: [Surface, number], cover: number, w: number, d: number, y: number, rise: number, axis: 'x' | 'z' = 'z', over = 0.4, cx = 0, cz = 0) {
+    const j = this.j
     const span = axis === 'x' ? d : w,
       len = axis === 'x' ? w : d
-    this.j.wedge(wall, [0, y, 0], [span, rise, len], turn)
-    const ang = Math.atan2(rise, span / 2)
-    const run = Math.hypot(span / 2, rise) + over
+    j.on(wall[0]).wedge(wall[1], [cx, y, cz], [span, rise, len], axis === 'x' ? yaw(Math.PI / 2) : undefined)
+    const ang = Math.atan2(rise, span / 2),
+      run = Math.hypot(span / 2, rise) + over,
+      thick = 0.14
+    j.on('shingle')
     for (const s of [-1, 1]) {
-      const mx = s * (span / 2 + over * Math.cos(ang)) * 0.5 + s * Math.sin(ang) * thick * 0.5,
+      const m = s * ((span / 2 + over * Math.cos(ang)) * 0.5 + Math.sin(ang) * thick * 0.5),
         my = y + (rise - over * Math.sin(ang)) / 2 + Math.cos(ang) * thick * 0.5
-      const q = roll(-s * ang)
-      if (axis === 'x') this.j.block(cover, [0, my, -mx], [run, thick, len + over * 2], yaw(Math.PI / 2).multiply(q))
-      else this.j.block(cover, [mx, my, 0], [run, thick, len + over * 2], q)
+      if (axis === 'x') j.block(cover, [cx, my, cz - m], [run, thick, len + over * 2], yaw(Math.PI / 2).multiply(roll(-s * ang)))
+      else j.block(cover, [cx + m, my, cz], [run, thick, len + over * 2], roll(-s * ang))
     }
-    // Firstkappe.
-    if (axis === 'x') this.j.block(cover, [0, y + rise + thick * 0.6, 0], [len + over * 2, thick * 0.8, 0.34])
-    else this.j.block(cover, [0, y + rise + thick * 0.6, 0], [0.34, thick * 0.8, len + over * 2])
+    j.on('plain')
+    // Ortgang und Dachrinne in Weiß.
+    for (const s of [-1, 1]) {
+      if (axis === 'x') j.block(TRIM, [cx, y + 0.02, cz + s * (d / 2 + over * Math.cos(ang) - 0.02)], [len + over * 2, 0.12, 0.1])
+      else j.block(TRIM, [cx + s * (w / 2 + over * Math.cos(ang) - 0.02), y + 0.02, cz], [0.1, 0.12, len + over * 2])
+    }
   }
-  /** Treppengiebel an Vorder- und Rückseite. */
-  steps(wall: number, w: number, d: number, y: number, rise: number, n = 4) {
-    for (const s of [-1, 1])
-      for (let i = 0; i < n; i++) {
-        const ww = w * (1 - i / n) + 0.1
-        this.j.block(wall, [0, y + (rise + 0.5) * ((i + 0.5) / n), s * (d / 2 - 0.12)], [ww, (rise + 0.5) / n, 0.32])
+  chimney(x: number, z: number, top: number, base = 0) {
+    const j = this.j.on('brick')
+    j.block(BRICK[0], [x, (top + base) / 2, z], [0.8, top - base, 0.6])
+    j.on('plain').block(CONCRETE, [x, top + 0.05, z], [0.94, 0.1, 0.74])
+  }
+  bushes(z: number, xs: number[]) {
+    const j = this.j.on('leaf')
+    for (const x of xs) {
+      const s = 0.45 + this.rng() * 0.3
+      j.ball(this.pick(LEAF), [x, s * 0.8, z], [s * 1.1, s, s])
+      j.ball(this.pick(LEAF), [x + 0.4, s * 1.2, z + 0.15], [s * 0.6, s * 0.6, s * 0.6])
+    }
+  }
+  /** Gehweg zur Straße und Briefkasten am Bordstein. */
+  frontYard(x: number, z: number, len = 3.4, box = true) {
+    const j = this.j
+    j.on('concrete').block(CONCRETE, [x, 0.04, z + len / 2], [1.1, 0.08, len])
+    if (!box) return
+    j.on('wood').block(0x6a5240, [x + 1.3, 0.55, z + len], [0.1, 1.1, 0.1])
+    j.on('plain').round(0x3a4a5a, [x + 1.3, 1.2, z + len], 0.5, 0.15, 0.15, 8, pitch(Math.PI / 2))
+    j.block(0xb03a2e, [x + 1.47, 1.3, z + len + 0.1], [0.03, 0.2, 0.08])
+  }
+  porch(x: number, z: number, w: number, depth: number, y: number, cover: number) {
+    const j = this.j
+    j.on('wood').block(0x8a8478, [x, 0.2, z + depth / 2], [w, 0.4, depth])
+    j.on('concrete').block(CONCRETE, [x, 0.1, z + depth + 0.25], [1.6, 0.2, 0.5])
+    j.on('plain')
+    const n = Math.max(2, Math.round(w / 2.2))
+    for (let i = 0; i <= n; i++) {
+      const px = x - w / 2 + 0.12 + ((w - 0.24) * i) / n
+      j.block(TRIM, [px, y / 2 + 0.2, z + depth - 0.12], [0.14, y - 0.4, 0.14])
+      if (i < n && Math.abs(px + (w - 0.24) / n / 2 - x) > 0.9) {
+        const mid = px + (w - 0.24) / n / 2
+        j.block(TRIM, [mid, 1.1, z + depth - 0.12], [(w - 0.24) / n, 0.07, 0.07])
+        for (let k = 1; k < 6; k++) j.block(TRIM, [px + ((w - 0.24) / n) * (k / 6), 0.75, z + depth - 0.12], [0.05, 0.7, 0.05])
       }
-  }
-  chimney(x: number, z: number, top: number, wall = this.pick(BRICK)) {
-    this.j.block(wall, [x, top - 0.9, z], [0.56, 1.8, 0.56])
-    this.j.block(STONE, [x, top + 0.05, z], [0.7, 0.12, 0.7])
-  }
-  finish(w: number, d: number, glow?: House['glow'], lean = 1): House {
-    const a = (this.rng() - 0.5) * 0.07 * lean,
-      b = (this.rng() - 0.5) * 0.05 * lean,
-      t = (this.rng() - 0.5) * 0.012 * lean
-    // Kein Haus steht hier ganz gerade.
-    const warp = (v: Vector3) => {
-      const k = v.y * v.y * 0.035 + v.y * 0.6
-      const c = Math.cos(t * v.y),
-        s = Math.sin(t * v.y)
-      const x = v.x * c - v.z * s,
-        z = v.x * s + v.z * c
-      v.x = x + a * k
-      v.z = z + b * k
     }
-    return { solid: this.j.finish({ warp, ground: 3.2, floor: 0.5 }), glass: this.g.finish({ warp }), w, d, glow }
+    j.on('shingle').block(cover, [x, y + 0.22, z + depth / 2 + 0.1], [w + 0.4, 0.12, depth + 0.5], pitch(0.2))
+    j.on('plain').block(TRIM, [x, y - 0.02, z + depth - 0.1], [w + 0.1, 0.2, 0.12])
+  }
+  antenna(x: number, y: number, z: number) {
+    const j = this.j.on('plain')
+    j.block(IRON, [x, y + 0.9, z], [0.04, 1.8, 0.04])
+    for (const [h, w] of [[1.7, 0.9], [1.45, 0.7], [1.2, 0.5]]) j.block(IRON, [x, y + h, z], [w, 0.03, 0.03])
+    j.block(IRON, [x, y + 1.45, z], [0.03, 0.03, 0.7])
+  }
+  finish(w: number, d: number, glow?: House['glow']): House {
+    return { parts: this.j.parts({ ground: 2.6, floor: 0.72 }), w, d, glow }
   }
 }
 
-function shopfront(s: Site, w: number, d: number, awning: number) {
-  const z = d / 2
-  s.j.block(TAR[0], [0, 1.35, z + 0.02], [w - 0.3, 2.7, 0.08])
-  s.g.block(s.pick(LIT), [-w * 0.2, 1.45, z + 0.09], [w * 0.46, 1.5, 0.04])
-  s.j.block(TAR[0], [-w * 0.2, 1.45, z + 0.12], [0.06, 1.5, 0.04])
-  s.door(w * 0.27, z + 0.04, 1)
-  s.g.block(LIT[1], [w * 0.27, 2.35, z + 0.09], [1, 0.3, 0.04])
-  // Markise.
-  s.j.block(awning, [-w * 0.2, 2.52, z + 0.62], [w * 0.54, 0.06, 1.2], pitch(0.3))
-  s.j.block(awning, [-w * 0.2, 2.27, z + 1.18], [w * 0.54, 0.22, 0.04])
-  // Ausleger mit Ladenschild.
-  s.j.beam(TAR[0], [w * 0.42, 3.5, z], [w * 0.42, 3.5, z + 0.9], 0.06)
-  s.j.block(awning, [w * 0.42, 3.15, z + 0.62], [0.06, 0.5, 0.5])
-}
-
-function townhouse(s: Site, kind: HouseKind): House {
-  const w = 5.6 + s.rng() * 0.8,
-    d = 6.2 + s.rng() * 0.6
-  const tall = kind === 'inn' ? 5.2 : 5.4 + s.rng() * 1.1
-  const wall = s.pick(BRICK),
-    cover = s.pick(SLATE)
-  const rise = 3.1 + s.rng() * 0.8
-  s.walls(wall, w, tall, d)
-  s.roof(wall, cover, w, d, tall, rise)
-  if (kind === 'apothecary' || kind === 'post') s.steps(wall, w, d, tall, rise)
-  const awning = { cafe: 0x7a2c26, bakery: 0x8a6a2c, post: 0x8a7a2a, bookshop: 0x2a4a48, apothecary: 0x3a5a3c, florist: 0x6a3a58, inn: 0x34405a }[kind as string] ?? 0x5a3a2a
-  shopfront(s, w, d, awning)
-  // Obergeschoss und Giebelfenster.
-  for (const x of [-w * 0.25, w * 0.25]) s.win(x, 3.9, d / 2, 0.9, 1.3)
-  s.win(0, tall + rise * 0.36, d / 2, 0.7, 0.9, 0, 0.35)
-  s.j.block(FRAME, [0, 3.0, d / 2 + 0.03], [w, 0.12, 0.08])
-  for (const z of [-d * 0.22, d * 0.22]) {
-    s.win(w / 2, 3.9, z, 0.8, 1.2, 1)
-    s.win(-w / 2, 3.9, z, 0.8, 1.2, 3)
-    s.win(w / 2, 1.5, z, 0.8, 1.2, 1, 0.4)
+// ---------- Wohnhäuser ----------
+function twoStorey(s: Site): House {
+  const w = 7,
+    d = 6.2,
+    h = 5.3
+  const wall = s.pick(SIDING),
+    cover = s.pick(SHINGLE),
+    shut = s.pick([0x24443c, 0x3a2a24, 0x2a3a52, 0x5a2a24])
+  const j = s.j
+  j.on('concrete').block(CONCRETE, [0, 0.2, 0], [w + 0.1, 0.4, d + 0.1])
+  j.on('siding').block(wall, [0, h / 2 + 0.2, 0], [w, h, d])
+  s.roof(['siding', wall], cover, w, d, h + 0.2, 2.3, 'x')
+  s.porch(0, d / 2, 4.2, 1.5, 2.9, cover)
+  s.door(0, d / 2, undefined, 1, 2.1, 0.4)
+  for (const x of [-2.4, 2.4]) s.win(x, 1.9, d / 2, 1, 1.4, 0, 0.6, shut)
+  for (const x of [-2.4, 0, 2.4]) s.win(x, 4.3, d / 2, 0.95, 1.3, 0, 0.45, shut)
+  for (const z of [-1.4, 1.4]) {
+    s.win(w / 2, 4.3, z, 0.9, 1.3, 1, 0.4)
+    s.win(-w / 2, 1.9, z, 0.9, 1.3, 3, 0.4)
   }
-  s.win(0, 3.9, -d / 2, 0.9, 1.3, 2)
-  s.chimney(w * 0.22, -d * 0.2, tall + rise * 0.75)
-  if (kind === 'inn') {
-    s.j.block(TAR[0], [-w / 2 - 0.2, 2.9, d / 2 + 0.3], [0.08, 0.08, 0.7])
-    s.g.block(LIT[0], [-w / 2 - 0.2, 2.6, d / 2 + 0.6], [0.26, 0.36, 0.26])
-  }
-  return s.finish(w, d, [0, 2, d / 2 + 2.2, 8])
+  s.win(-1.8, 4.3, -d / 2, 0.9, 1.3, 2)
+  s.chimney(w / 2 + 0.3, -0.6, h + 3.2)
+  s.bushes(d / 2 + 0.5, [-3, 2.9])
+  s.frontYard(0, d / 2 + 1.7, 2.4)
+  s.antenna(-2, h + 2.2, 0)
+  return s.finish(w, d)
 }
-
-function cottage(s: Site, variant: number): House {
-  const w = 6.8,
-    d = 6
-  const wall = variant === 1 ? s.pick(BRICK) : s.pick(WHITE)
-  const cover = s.pick(THATCH)
-  const h = 2.5,
-    rise = 3.3
-  s.walls(wall, w, h, d)
-  s.roof(wall, cover, w, d, h, rise, 'x', 0.45, 0.42)
-  // Zwerchgiebel über der Tür.
-  s.j.block(wall, [0, h + 0.7, d / 2 - 0.5], [2.2, 1.4, 1.4])
-  s.j.wedge(wall, [0, h + 1.4, d / 2 - 0.5], [2.2, 1.2, 1.4])
-  for (const q of [-1, 1]) s.j.block(cover, [q * 0.62, h + 2.02, d / 2 - 0.45], [1.6, 0.3, 1.7], roll(-q * 0.83))
-  s.win(0, h + 0.95, d / 2 + 0.2, 0.7, 0.8)
-  s.door(0, d / 2 + 0.02)
-  for (const x of [-w * 0.3, w * 0.3]) s.win(x, 1.35, d / 2, 1, 1.1)
-  s.win(w / 2, 1.35, 0, 1, 1.1, 1)
-  s.win(-w / 2, 1.35, 0.6, 1, 1.1, 3)
-  s.win(w / 2, h + 1.1, 0, 0.7, 0.8, 1, 0.3)
-  s.win(-1.6, 1.35, -d / 2, 1, 1.1, 2)
-  s.chimney(-w * 0.28, 0, h + rise + 0.5)
-  // Vorgartenmauer.
-  s.j.block(STONE, [-w * 0.32, 0.3, d / 2 + 1.5], [w * 0.36, 0.6, 0.3])
-  s.j.block(STONE, [w * 0.32, 0.3, d / 2 + 1.5], [w * 0.36, 0.6, 0.3])
-  return s.finish(w, d + 0.4)
-}
-
-function fisher(s: Site): House {
-  const w = 5.6,
-    d = 6
-  const wall = s.pick(TAR),
-    cover = s.pick(TILE)
-  const h = 2.7,
-    rise = 2.9
-  s.walls(wall, w, h, d)
-  for (let x = -w / 2 + 0.4; x < w / 2; x += 0.8) s.j.block(0x191b20, [x, h / 2 + 0.2, d / 2 + 0.01], [0.05, h - 0.4, 0.04])
-  s.roof(wall, cover, w, d, h, rise)
-  s.door(-w * 0.2, d / 2 + 0.02, 0.95)
-  s.win(w * 0.22, 1.4, d / 2, 1, 1.1)
-  s.win(0, h + rise * 0.38, d / 2, 0.7, 0.8, 0, 0.4)
-  s.win(w / 2, 1.4, -0.4, 1, 1.1, 1)
-  s.win(-w / 2, 1.4, 0.4, 1, 1.1, 3)
-  s.chimney(w * 0.2, -d * 0.25, h + rise * 0.8)
-  // Netzstangen und Bojen an der Hauswand.
-  for (let i = 0; i < 3; i++) s.j.beam(0x4a3a2c, [w / 2 + 0.25 + i * 0.12, 0, d * 0.3 - i * 0.25], [w / 2 + 0.12, 3.3 + i * 0.3, d * 0.2 - i * 0.2], 0.06)
-  s.j.facet(0x8a3a2a, [w / 2 + 0.3, 0.28, d * 0.42], [0.26, 0.28, 0.26])
-  s.j.facet(0x9a8a3a, [w / 2 + 0.55, 0.22, d * 0.2], [0.2, 0.22, 0.2])
-  return s.finish(w + 0.6, d)
-}
-
-function shed(s: Site, kind: HouseKind, variant: number): House {
-  const big = kind === 'warehouse' || kind === 'barn'
-  const w = big ? 6.8 : 6.4,
-    d = 6.2
-  const wall = kind === 'barn' ? 0x4a2a26 : kind === 'workshop' ? s.pick(BRICK) : s.pick(TAR)
-  const cover = kind === 'barn' ? s.pick(THATCH) : s.pick(RUSTY)
-  const h = big ? 4 : 3.2,
-    rise = kind === 'barn' ? 3.4 : 1.7
-  s.walls(wall, w, h, d)
-  if (kind !== 'workshop') for (let x = -w / 2 + 0.35; x < w / 2; x += 0.7) s.j.block(0x191b20, [x, h / 2 + 0.2, d / 2 + 0.01], [0.05, h - 0.4, 0.04])
-  s.roof(wall, cover, w, d, h, rise, kind === 'boathouse' ? 'z' : 'x', 0.4, kind === 'barn' ? 0.4 : 0.1)
-  // Großes Schiebetor.
-  const gate = [0x3a4a48, 0x4a3a2c, 0x5a2f2a][variant % 3]
-  s.j.block(gate, [-0.6, 1.35, d / 2 + 0.07], [2.6, 2.7, 0.1])
-  for (const x of [-1.5, -0.6, 0.3]) s.j.block(0x191b20, [x, 1.35, d / 2 + 0.13], [0.06, 2.7, 0.03])
-  s.j.block(0x191b20, [-0.4, 2.8, d / 2 + 0.12], [3.4, 0.08, 0.06])
-  s.win(w * 0.34, 1.9, d / 2, 0.8, 0.7, 0, 0.5)
-  s.win(w / 2, 2.1, 0, 0.9, 0.7, 1, 0.3)
-  s.win(-w / 2, 2.1, 0, 0.9, 0.7, 3, 0.3)
-  if (kind === 'workshop') {
-    s.j.round(0x2a2c30, [w * 0.3, h + rise + 0.6, -d * 0.2], 2.4, 0.2, 0.2, 6)
-    s.j.block(0x4d5a55, [-w / 2 - 0.5, 0.5, -1], [0.8, 1, 1.4])
+function ranch(s: Site): House {
+  // Flacher Bungalow mit angebauter Garage: Wohnteil links, Garage rechts.
+  const bw = 6.2,
+    gw = 3.4,
+    d = 6,
+    h = 2.9
+  const w = bw + gw
+  const wall = s.pick(SIDING),
+    cover = s.pick(SHINGLE),
+    brick = s.pick(BRICK)
+  const j = s.j
+  const bx = -gw / 2,
+    gx = bw / 2
+  j.on('siding').block(wall, [0, h / 2, 0], [w, h, d])
+  j.on('brick').block(brick, [bx, 0.6, d / 2 + 0.06], [bw, 1.2, 0.16])
+  s.roof(['siding', wall], cover, w, d, h, 1.5, 'x', 0.6)
+  s.door(bx + 1.9, d / 2 + 0.1)
+  j.on('concrete').block(CONCRETE, [bx + 1.9, 0.08, d / 2 + 0.6], [1.6, 0.16, 0.9])
+  // Großes Wohnzimmerfenster.
+  s.win(bx - 0.9, 1.75, d / 2 + 0.1, 2.4, 1.3, 0, 0.75)
+  // Garagentor mit Kassetten.
+  j.on('plain').block(TRIM, [gx, 1.2, d / 2 + 0.03], [2.9, 2.4, 0.08])
+  j.block(0xcfc9ba, [gx, 1.15, d / 2 + 0.08], [2.6, 2.2, 0.06])
+  for (const y of [0.6, 1.15, 1.7]) j.block(0x8f8a7e, [gx, y, d / 2 + 0.12], [2.6, 0.03, 0.02])
+  for (const x of [-0.65, 0, 0.65]) j.block(0x8f8a7e, [gx + x, 1.15, d / 2 + 0.12], [0.03, 2.2, 0.02])
+  j.on('concrete').block(0x8f8d86, [gx, 0.035, d / 2 + 2.4], [3, 0.07, 4.8])
+  // Basketballkorb über dem Tor.
+  j.on('plain').block(TRIM, [gx, 3.3, d / 2 + 0.5], [1.1, 0.75, 0.05])
+  j.block(0xc8502a, [gx, 3.05, d / 2 + 0.72], [0.4, 0.03, 0.4])
+  j.block(IRON, [gx, 3.2, d / 2 + 0.28], [0.06, 0.06, 0.5])
+  for (const z of [-1.5, 1.2]) {
+    s.win(-w / 2, 1.8, z, 1, 1.1, 3, 0.4)
+    s.win(w / 2, 1.8, z, 0.9, 0.9, 1, 0.2)
   }
-  if (kind === 'barn') s.j.block(0x2a1a18, [0, h + 0.9, d / 2 + 0.05], [1.1, 1.2, 0.08])
-  if (kind === 'boathouse') {
-    s.j.beam(0x4a3a2c, [w / 2 + 0.3, 0, -1], [w / 2 + 0.3, 4.2, -1], 0.1)
-    s.j.block(0x8a3a2a, [w / 2 + 0.3, 3.6, -0.6], [0.04, 0.5, 0.8])
-  }
+  s.win(bx, 1.8, -d / 2, 1.2, 1.1, 2)
+  s.chimney(bx - 1, -0.8, h + 2.2, h)
+  s.bushes(d / 2 + 0.55, [bx - 2.4, bx - 0.4])
+  s.frontYard(bx + 1.9, d / 2 + 1, 3.2)
+  s.antenna(bx + 2, h + 1.3, 0)
+  return s.finish(w, d)
+}
+function splitLevel(s: Site): House {
+  const d = 6,
+    lw = 3.6,
+    rw = 3.8
+  const wall = s.pick(SIDING),
+    cover = s.pick(SHINGLE),
+    brick = s.pick(BRICK)
+  const j = s.j
+  const lx = -rw / 2,
+    rx = lw / 2
+  j.on('siding').block(wall, [lx, 1.5, 0], [lw, 3, d])
+  j.on('brick').block(brick, [rx, 1.3, 0.25], [rw, 2.6, d + 0.5])
+  j.on('siding').block(wall, [rx, 3.9, 0.25], [rw, 2.6, d + 0.5])
+  s.roof(['siding', wall], cover, lw + 0.4, d, 3, 1.5, 'x', 0.5, lx - 0.2)
+  s.roof(['siding', wall], cover, rw, d + 0.5, 5.2, 1.9, 'z', 0.45, rx, 0.25)
+  s.door(lx + 0.9, d / 2)
+  s.win(lx - 0.7, 1.8, d / 2, 1.2, 1.2, 0, 0.6)
+  s.win(rx, 4, d / 2 + 0.5, 2, 1.2, 0, 0.6)
+  s.win(rx, 1.5, d / 2 + 0.5, 1.6, 0.9, 0, 0.3)
+  s.win(rx + rw / 2, 4, 0, 0.9, 1.1, 1)
+  s.win(lx - lw / 2, 1.8, 0, 0.9, 1.1, 3)
+  s.win(rx, 4, -d / 2 + 0.0, 1, 1.1, 2)
+  s.chimney(lx - lw / 2 - 0.3, -1, 5.2)
+  s.bushes(d / 2 + 0.5, [lx - 1.3, rx - 1.2, rx + 1])
+  s.frontYard(lx + 0.9, d / 2 + 0.1, 4)
+  return s.finish(lw + rw, d + 0.5)
+}
+function bungalow(s: Site): House {
+  // Kleines Holzhaus am Hafen mit Veranda über die ganze Breite.
+  const w = 5.8,
+    d = 5.4,
+    h = 2.8
+  const wall = s.pick([0x8f9a9a, 0xa89a80, 0x7a8a80, 0xb0a890]),
+    cover = s.pick(SHINGLE)
+  const j = s.j
+  j.on('siding').block(wall, [0, h / 2 + 0.3, 0], [w, h, d])
+  j.on('concrete').block(CONCRETE, [0, 0.15, 0], [w + 0.1, 0.3, d + 0.1])
+  s.roof(['siding', wall], cover, w, d, h + 0.3, 2.2, 'z', 0.45)
+  s.porch(0, d / 2, w, 1.4, 2.7, cover)
+  s.door(-1.2, d / 2, undefined, 0.95, 2.05, 0.4)
+  s.win(1.2, 1.9, d / 2, 1.1, 1.2, 0, 0.6)
+  s.win(0, h + 1.2, d / 2, 0.7, 0.7, 0, 0.3)
+  s.win(w / 2, 1.9, 0, 1, 1.1, 1)
+  s.win(-w / 2, 1.9, 0.4, 1, 1.1, 3)
+  s.chimney(1.6, -1.2, h + 2.6, h)
+  // Krabbenkörbe und Bojen neben der Veranda.
+  j.on('wood')
+  for (const [x, y] of [[w / 2 + 0.6, 0.3], [w / 2 + 0.6, 0.9], [w / 2 + 1.3, 0.3]]) j.block(0x7a6a50, [x, y, 1], [0.6, 0.55, 0.8])
+  j.on('plain').ball(0xb04a2e, [w / 2 + 1.3, 0.85, 1], [0.26, 0.3, 0.26])
+  s.frontYard(-1.2, d / 2 + 1.7, 1.6, false)
   return s.finish(w, d)
 }
 
+// ---------- Hauptstraße ----------
+function storefront(s: Site, kind: HouseKind): House {
+  const w = 6.8,
+    d = 6.6,
+    h = 5.8 + s.rng() * 0.8
+  const brick = s.pick(BRICK)
+  const sign = { cafe: 0x7a2c26, bakery: 0xb08a3a, post: 0x2a4a7a, bookshop: 0x2a5a52, apothecary: 0x3a6a44, florist: 0x8a4a78 }[kind as string] ?? 0x6a4a3a
+  const j = s.j
+  const z = d / 2
+  j.on('brick').block(brick, [0, h / 2, 0], [w, h, d])
+  // Gesims und Attika.
+  j.on('plain').block(TRIM, [0, h + 0.1, 0], [w + 0.3, 0.26, d + 0.3])
+  j.block(0x2a2c30, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.block(TRIM, [0, 3.25, z + 0.06], [w + 0.1, 0.2, 0.16])
+  // Schaufenster mit zurückgesetzter Tür.
+  j.block(0x2a2c30, [0, 1.5, z + 0.03], [w - 0.4, 3, 0.08])
+  for (const x of [-2.05, 2.05]) {
+    j.pane(0xffffff, [x, 1.7, z + 0.09], 2.2, 2, 0, [0, 0.5, 0.5, 1])
+    j.block(0x2a2c30, [x, 0.45, z + 0.1], [2.3, 0.5, 0.06])
+    j.block(TRIM, [x, 1.7, z + 0.1], [0.05, 2, 0.03])
+  }
+  s.door(0, z + 0.03, sign, 1.1, 2.2)
+  j.pane(0xffffff, [0, 2.6, z + 0.1], 1.1, 0.5, 0, [0.1, 0.6, 0.4, 0.75])
+  // Ladenschild und Markise.
+  j.on('plain').block(sign, [0, 3.72, z + 0.16], [w - 0.8, 0.7, 0.12])
+  j.block(0xe6dcc0, [0, 3.72, z + 0.23], [w * 0.4 + s.rng() * 1.2, 0.2, 0.02])
+  const stripes = 9
+  for (let i = 0; i < stripes; i++)
+    j.block(i % 2 ? sign : 0xe0d8c4, [-(w - 0.6) / 2 + ((i + 0.5) * (w - 0.6)) / stripes, 3.0, z + 0.7], [(w - 0.6) / stripes, 0.05, 1.3], pitch(0.32))
+  if (kind === 'cafe' || kind === 'bookshop') j.on('glow').block(kind === 'cafe' ? 0xff4a6a : 0x4ad0e0, [w / 2 - 0.9, 2.2, z + 0.13], [0.9, 0.36, 0.04])
+  // Obergeschoss.
+  for (const x of [-2.2, 0, 2.2]) {
+    s.win(x, 4.6, z, 1, 1.5, 0, 0.45)
+    j.on('concrete').block(CONCRETE, [x, 5.5, z + 0.05], [1.3, 0.2, 0.1])
+  }
+  for (const q of [-1.6, 1.6]) {
+    s.win(w / 2, 4.6, q, 0.9, 1.4, 1, 0.3)
+    s.win(-w / 2, 4.6, q, 0.9, 1.4, 3, 0.3)
+  }
+  // Dachaufbauten.
+  j.on('plain').block(0x7f8286, [1.4, h + 0.6, -1], [1.3, 0.8, 1])
+  j.round(0x5a5d60, [-1.6, h + 0.6, 1], 0.8, 0.16, 0.16, 8)
+  return s.finish(w, d, [0, 2, z + 2.2, 9])
+}
+function diner(s: Site): House {
+  const w = 7.2,
+    d = 5.4,
+    h = 3.1
+  const j = s.j
+  const z = d / 2
+  j.on('plain').block(0xd8d4c8, [0, h / 2, 0], [w - 1, h, d])
+  for (const q of [-1, 1]) j.round(0xd8d4c8, [q * (w / 2 - 0.5), h / 2, 0], h, d / 2, d / 2, 14)
+  for (const y of [0.5, 0.72]) j.block(0xb03a3a, [0, y, z + 0.03], [w - 1, 0.1, 0.06])
+  j.block(0x9aa0a4, [0, h + 0.12, 0], [w - 0.6, 0.24, d + 0.3])
+  j.block(0x8a9094, [0, h + 0.4, 0], [w - 1.6, 0.4, d - 0.8])
+  // Fensterband.
+  for (let i = 0; i < 5; i++) {
+    const x = -2.4 + i * 1.2
+    if (i === 2) continue
+    j.pane(0xffffff, [x, 1.75, z + 0.04], 1.05, 1.2, 0, [0, 0, 0.5, 0.5])
+    j.block(0x9aa0a4, [x + 0.6, 1.75, z + 0.05], [0.08, 1.3, 0.05])
+  }
+  s.door(0, z + 0.02, 0xb03a3a, 1, 2.1)
+  j.on('concrete').block(CONCRETE, [0, 0.1, z + 0.6], [2, 0.2, 1.2])
+  // Neon: Band an der Dachkante und Schild auf dem Dach.
+  j.on('glow').block(0xff3a7a, [0, h + 0.03, z + 0.17], [w - 0.8, 0.07, 0.05])
+  j.block(0x3ae0d8, [0, 2.6, z + 0.05], [w - 1.2, 0.06, 0.04])
+  j.on('plain').block(IRON, [-1, h + 1, 0.6], [0.1, 1.2, 0.1])
+  j.block(IRON, [1, h + 1, 0.6], [0.1, 1.2, 0.1])
+  j.block(0x2a2c30, [0, h + 1.9, 0.6], [3.4, 1, 0.2])
+  j.on('glow').block(0xff3a7a, [0, h + 1.9, 0.72], [2.8, 0.14, 0.04])
+  j.block(0x3ae0d8, [0, h + 2.2, 0.72], [1.6, 0.1, 0.04])
+  j.block(0x3ae0d8, [0, h + 1.6, 0.72], [1.6, 0.1, 0.04])
+  return s.finish(w, d, [0, 2.2, z + 2.4, 11])
+}
 function townhall(s: Site): House {
-  const w = 6.6,
+  const w = 7.2,
     d = 6.4,
-    h = 6,
-    rise = 3.6
-  const wall = BRICK[1],
-    cover = SLATE[0]
-  s.walls(wall, w, h, d)
-  s.roof(wall, cover, w, d, h, rise)
-  s.steps(wall, w, d, h, rise, 5)
-  // Laubengang mit drei Bögen.
-  for (const x of [-2.1, 0, 2.1]) {
-    s.j.block(DARK, [x, 1.25, d / 2 + 0.04], [1.3, 2.5, 0.06])
-    s.j.block(STONE, [x, 2.6, d / 2 + 0.08], [1.6, 0.2, 0.12])
+    h = 5.6
+  const j = s.j
+  const z = d / 2
+  j.on('brick').block(BRICK[1], [0, h / 2, -0.4], [w, h, d - 0.8])
+  s.roof(['brick', BRICK[1]], SHINGLE[1], w, d - 0.8, h, 1.8, 'x', 0.4, 0, -0.4)
+  // Säulenvorbau mit Giebel.
+  j.on('concrete').block(CONCRETE, [0, 0.15, z - 0.2], [5.4, 0.3, 1.6])
+  j.block(CONCRETE, [0, 0.08, z + 0.7], [4.4, 0.16, 0.5])
+  j.on('plain')
+  for (const x of [-2.2, -0.75, 0.75, 2.2]) {
+    j.round(TRIM, [x, 2.6, z + 0.3], 4.6, 0.2, 0.17, 10)
+    j.block(TRIM, [x, 0.4, z + 0.3], [0.5, 0.2, 0.5])
   }
-  s.door(0, d / 2 + 0.06, 1.1, 2.2, 0x33302a)
-  for (const x of [-2.1, 0, 2.1]) s.win(x, 4.2, d / 2, 0.9, 1.6, 0, 0.75)
-  s.j.block(FRAME, [0, 3.15, d / 2 + 0.03], [w, 0.14, 0.1])
-  for (const z of [-1.8, 0, 1.8]) {
-    s.win(w / 2, 4.2, z, 0.8, 1.5, 1)
-    s.win(-w / 2, 4.2, z, 0.8, 1.5, 3)
+  j.block(TRIM, [0, 5.05, z - 0.1], [5.4, 0.3, 1.2])
+  j.wedge(TRIM, [0, 5.2, z - 0.1], [5.4, 1.2, 1.2])
+  s.door(0, z - 0.78, 0x3a2a24, 1.4, 2.4, 0.3)
+  for (const x of [-2.6, 2.6]) {
+    s.win(x, 1.8, z - 0.8, 0.9, 1.6, 0, 0.6)
+    s.win(x, 4.2, z - 0.8, 0.9, 1.3, 0, 0.6)
   }
-  // Uhrturm auf dem First.
-  const ty = h + rise
-  s.j.block(wall, [0, ty + 0.6, 0.6], [1.7, 3.2, 1.7])
-  s.j.round(0xc9c2a4, [0, ty + 1.3, 1.48], 0.06, 0.55, 0.55, 10, pitch(Math.PI / 2))
-  s.g.block(LIT[3], [0, ty + 1.3, 1.5], [0.5, 0.5, 0.02])
-  s.j.block(0x191b20, [0, ty + 1.42, 1.53], [0.05, 0.36, 0.02])
-  s.j.round(0x2f4a44, [0, ty + 3.7, 0.6], 3, 1.3, 0.02, 4, yaw(Math.PI / 4))
-  s.j.block(0xb99a4a, [0, ty + 5.4, 0.6], [0.06, 0.5, 0.06])
-  return s.finish(w, d, [0, 2.2, d / 2 + 2.5, 10], 0.5)
+  s.win(0, 4.1, z - 0.8, 1, 1.2, 0, 0.8)
+  for (const q of [-1.8, 0.4]) {
+    s.win(w / 2, 3.6, q, 0.9, 1.6, 1)
+    s.win(-w / 2, 3.6, q, 0.9, 1.6, 3)
+  }
+  // Uhrtürmchen.
+  const ty = h + 1.5
+  j.on('plain').block(TRIM, [0, ty + 0.8, -0.4], [1.6, 2, 1.6])
+  j.on('glow').round(0xffe9b0, [0, ty + 1, 0.42], 0.04, 0.5, 0.5, 14, pitch(Math.PI / 2))
+  j.on('plain').block(IRON, [0, ty + 1.12, 0.45], [0.05, 0.32, 0.02])
+  j.ball(0x4a8a78, [0, ty + 1.8, -0.4], [0.85, 0.75, 0.85])
+  j.block(0xb8923a, [0, ty + 2.9, -0.4], [0.05, 0.8, 0.05])
+  return s.finish(w, d, [0, 2.4, z + 2, 10])
 }
-
 function firehouse(s: Site): House {
-  const w = 6.6,
+  const w = 7,
     d = 6.8,
-    h = 4.2
-  const wall = BRICK[3]
-  s.walls(wall, w, h, d)
-  s.roof(wall, SLATE[1], w, d, h, 2.2, 'x')
-  for (const x of [-1.55, 1.55]) {
-    s.j.block(0x6a2620, [x, 1.5, d / 2 + 0.06], [2.5, 3, 0.1])
-    s.g.block(LIT[1], [x, 2.35, d / 2 + 0.12], [1.9, 0.5, 0.03])
-    for (const k of [-0.6, 0, 0.6]) s.j.block(0x3a1512, [x + k, 1.5, d / 2 + 0.13], [0.05, 3, 0.03])
+    h = 4.6
+  const j = s.j
+  const z = d / 2
+  j.on('brick').block(BRICK[0], [0, h / 2, 0], [w, h, d])
+  j.on('plain').block(TRIM, [0, h + 0.1, 0], [w + 0.3, 0.26, d + 0.3])
+  j.block(0x2a2c30, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.block(TRIM, [0, 3.5, z + 0.05], [w + 0.1, 0.24, 0.14])
+  for (const x of [-1.65, 1.65]) {
+    j.block(TRIM, [x, 1.6, z + 0.03], [2.9, 3.2, 0.08])
+    j.block(0xa02a24, [x, 1.5, z + 0.08], [2.6, 3, 0.06])
+    for (const y of [0.5, 1.1, 1.7]) j.block(0x6a1c18, [x, y, z + 0.12], [2.6, 0.04, 0.02])
+    j.pane(0xffffff, [x, 2.4, z + 0.12], 2.2, 0.6, 0, [0.05, 0.55, 0.45, 0.7])
   }
-  s.j.block(FRAME, [0, 3.2, d / 2 + 0.05], [w, 0.14, 0.1])
-  s.win(w / 2, 2.4, 0, 1, 1.2, 1)
-  s.win(-w / 2, 2.4, 1, 1, 1.2, 3)
+  j.on('glow').block(0xff5030, [0, 3.95, z + 0.08], [0.4, 0.3, 0.1])
+  for (const x of [-2.2, 2.2]) s.win(x, 4.0, z, 0.9, 0.5, 0, 0.5)
+  s.win(w / 2, 2.4, 0, 1, 1.3, 1)
+  s.win(-w / 2, 2.4, 1, 1, 1.3, 3)
   // Schlauchturm.
-  s.j.block(wall, [-w / 2 + 1.1, 5.5, -d / 2 + 1.1], [2.2, 11, 2.2])
-  for (const y of [8.6, 9.6]) s.j.block(0x191b20, [-w / 2 + 1.1, y, -d / 2 + 2.22], [1.4, 0.16, 0.06])
-  s.j.round(SLATE[0], [-w / 2 + 1.1, 11.9, -d / 2 + 1.1], 1.8, 1.75, 0.02, 4, yaw(Math.PI / 4))
-  s.g.block(0xff5a3a, [-w / 2 + 1.1, 10.5, -d / 2 + 2.24], [0.3, 0.3, 0.04])
-  return s.finish(w, d, [0, 2.4, d / 2 + 2.4, 9], 0.5)
+  j.on('brick').block(BRICK[0], [-w / 2 + 1.1, 4.8, -z + 1.1], [2.2, 9.6, 2.2])
+  j.on('plain').block(TRIM, [-w / 2 + 1.1, 9.7, -z + 1.1], [2.5, 0.24, 2.5])
+  for (const y of [7.6, 8.4]) j.block(IRON, [-w / 2 + 1.1, y, -z + 2.22], [1.3, 0.16, 0.05])
+  return s.finish(w, d, [0, 2.4, z + 2.4, 10])
 }
-
-function chapel(s: Site): House {
-  const w = 5,
+function church(s: Site): House {
+  // Weiße Holzkirche mit Spitzturm.
+  const w = 4.8,
     d = 6,
-    h = 3.6,
-    rise = 3.8
-  const wall = 0x6f6c63
-  s.walls(wall, w, h, d)
-  s.roof(wall, SLATE[2], w, d, h, rise)
-  for (const z of [-1.6, 0.4]) {
-    for (const [x, f] of [[w / 2, 1], [-w / 2, 3]] as const) {
-      s.win(x, 2, z, 0.6, 1.8, f, 0.9, false)
-      s.j.block(wall, [x, 0.9, z], [0.5, 1.8, 0.5])
-    }
+    h = 3.8
+  const j = s.j
+  const z = d / 2
+  const white = 0xdedad0
+  j.on('siding').block(white, [0, h / 2 + 0.2, -0.3], [w, h, d - 0.6])
+  j.on('concrete').block(CONCRETE, [0, 0.12, -0.3], [w + 0.2, 0.24, d - 0.4])
+  s.roof(['siding', white], SHINGLE[1], w, d - 0.6, h + 0.2, 3, 'z', 0.4, 0, -0.3)
+  for (const q of [-1.8, 0.2]) {
+    s.win(w / 2, 2.2, q, 0.6, 1.9, 1, 0.9)
+    s.win(-w / 2, 2.2, q, 0.6, 1.9, 3, 0.9)
   }
-  // Turm vorn mit spitzem Helm.
-  const tz = d / 2 - 0.9
-  s.j.block(wall, [0, 4.4, tz], [2.5, 8.8, 2.5])
-  s.door(0, tz + 1.27, 1, 2.2, 0x2a1f1a)
-  s.win(0, 4.2, tz + 1.25, 0.5, 1.4, 0, 0.9, false)
-  for (const [x, z, f] of [[0, tz + 1.25, 0], [1.25, tz, 1], [-1.25, tz, 3]] as const) s.j.block(0x191b20, [x, 7.4, z], f === 0 ? [0.9, 1.1, 0.06] : [0.06, 1.1, 0.9])
-  s.j.round(SLATE[0], [0, 11.6, tz], 5.6, 1.95, 0.02, 4, yaw(Math.PI / 4))
-  s.j.block(0xb99a4a, [0, 14.8, tz], [0.06, 0.9, 0.06])
-  s.j.block(0xb99a4a, [0, 14.9, tz], [0.4, 0.06, 0.06])
-  return s.finish(w + 0.4, d, undefined, 0.6)
+  const tz = z - 1.0
+  j.on('siding').block(white, [0, 4, tz], [2.3, 8, 2.3])
+  j.on('plain').block(TRIM, [0, 8.1, tz], [2.6, 0.2, 2.6])
+  for (const [x, zz, sx, sz] of [[0, tz + 1.16, 0.9, 0.05], [1.16, tz, 0.05, 0.9], [-1.16, tz, 0.05, 0.9]]) j.block(0x2a2c30, [x, 6.9, zz], [sx, 1.2, sz])
+  j.on('shingle').round(SHINGLE[1], [0, 10.6, tz], 5, 1.5, 0.02, 4, yaw(Math.PI / 4))
+  j.on('plain').block(0xb8923a, [0, 13.5, tz], [0.06, 0.9, 0.06])
+  j.block(0xb8923a, [0, 13.6, tz], [0.4, 0.06, 0.06])
+  s.door(-0.48, tz + 1.16, 0x7a2a24, 0.9, 2.3, 0.25)
+  s.door(0.48, tz + 1.16, 0x7a2a24, 0.9, 2.3, 0.25)
+  s.win(0, 4.4, tz + 1.15, 0.7, 1.3, 0, 0.9)
+  j.on('concrete').block(CONCRETE, [0, 0.12, tz + 1.6], [2.6, 0.24, 0.9])
+  return s.finish(w + 0.2, d)
 }
-
 function school(s: Site): House {
   const w = 9.4,
     d = 6.2,
-    h = 5.4
-  const wall = BRICK[0]
-  s.walls(wall, w, h, d)
-  s.roof(wall, TILE[1], w, d, h, 2.4, 'x', 0.4)
-  s.j.block(wall, [0, 3.4, d / 2 + 0.4], [2.6, 6.8, 0.9])
-  s.j.wedge(wall, [0, 6.8, d / 2 + 0.4], [2.6, 1.5, 0.9])
-  s.door(0, d / 2 + 0.87, 1.5, 2.3, 0x24402f)
-  s.g.block(LIT[1], [0, 4.6, d / 2 + 0.87], [1.2, 1.4, 0.04])
-  s.j.round(0xb99a4a, [0, 7.2, d / 2 + 0.9], 0.3, 0.2, 0.26, 6)
-  for (const y of [1.7, 4.1]) for (const x of [-3.6, -2.2, 2.2, 3.6]) s.win(x, y, d / 2, 1, 1.4, 0, 0.3)
-  for (const y of [1.7, 4.1]) {
-    s.win(w / 2, y, 0, 1, 1.4, 1, 0.3)
-    s.win(-w / 2, y, 0, 1, 1.4, 3, 0.3)
-  }
-  s.j.block(FRAME, [0, 2.95, d / 2 + 0.03], [w, 0.12, 0.08])
-  return s.finish(w, d + 0.6, [0, 2.2, d / 2 + 3, 8], 0.4)
-}
-
-function tower(s: Site): House {
-  // Alter Ausguck am Hafen: gemauerter Turm mit Laterne.
+    h = 4.8
   const j = s.j
-  j.round(STONE, [0, 0.4, 0], 0.8, 2.5, 2.4, 8)
-  for (let i = 0; i < 4; i++) j.round(i % 2 ? 0x9c998d : 0x5e352f, [0, 2.1 + i * 2.6, 0], 2.6, 2.2 - i * 0.22, 1.98 - i * 0.22, 8)
-  j.round(0x25282e, [0, 11.3, 0], 0.24, 2, 2, 8)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2
-    j.block(0x25282e, [Math.cos(a) * 1.9, 11.9, Math.sin(a) * 1.9], [0.06, 1, 0.06])
+  const z = d / 2
+  j.on('brick').block(BRICK[2], [0, h / 2, 0], [w, h, d])
+  j.on('plain').block(TRIM, [0, h + 0.1, 0], [w + 0.3, 0.24, d + 0.3])
+  j.block(0x2a2c30, [0, h + 0.2, 0], [w - 0.4, 0.1, d - 0.4])
+  j.on('concrete').block(CONCRETE, [0, 2.75, z + 0.9], [3.2, 0.2, 1.8])
+  j.on('plain')
+  for (const x of [-1.4, 1.4]) j.round(IRON, [x, 1.35, z + 1.6], 2.7, 0.07, 0.07, 6)
+  s.door(-0.55, z, 0x2a4a5a, 1, 2.2)
+  s.door(0.55, z, 0x2a4a5a, 1, 2.2)
+  j.on('plain').block(0xb8923a, [0, 3.6, z + 0.06], [2, 0.3, 0.05])
+  for (const y of [1.7, 3.7]) for (const x of [-3.7, -2.4, 2.4, 3.7]) s.win(x, y, z, 1.1, 1.1, 0, 0.25)
+  for (const y of [1.7, 3.7]) {
+    s.win(w / 2, y, 0, 1.6, 1.1, 1, 0.25)
+    s.win(-w / 2, y, 0, 1.6, 1.1, 3, 0.25)
   }
-  j.round(0x25282e, [0, 12.4, 0], 0.08, 1.95, 1.95, 8)
-  s.g.round(LIT[3], [0, 12.4, 0], 1.6, 0.9, 0.9, 8)
-  j.round(0x4c2b2b, [0, 13.8, 0], 1.2, 1.3, 0.05, 8)
-  j.block(0x25282e, [0, 14.7, 0], [0.06, 0.8, 0.06])
-  s.door(0, 2.36, 0.9, 2, 0x4a2622)
-  s.win(0, 5.6, 1.92, 0.5, 0.9, 0, 0.6, false)
-  s.win(0, 8.4, 1.7, 0.5, 0.9, 0, 0.3, false)
-  return s.finish(5, 5, undefined, 0.3)
+  j.on('concrete').block(CONCRETE, [0, 0.05, z + 1.4], [3.4, 0.1, 2.8])
+  // Fahnenmast auf dem Vorplatz.
+  j.on('plain').round(0x9aa0a4, [3.4, 3.2, z + 2.2], 6.4, 0.05, 0.04, 6)
+  j.ball(0xb8923a, [3.4, 6.45, z + 2.2], [0.09, 0.09, 0.09])
+  return s.finish(w, d, [0, 2.2, z + 3, 9])
 }
-
-function mill(s: Site): House {
+function garage(s: Site, variant: number): House {
+  // Autowerkstatt mit Rolltor.
+  const w = 7,
+    d = 6.2,
+    h = 3.7
   const j = s.j
-  j.round(STONE, [0, 1.2, 0], 2.4, 3.1, 2.9, 8)
-  j.round(0x2c2a2b, [0, 5.9, 0], 7, 2.8, 1.7, 8)
-  j.round(0x4a3a2c, [0, 2.5, 0], 0.16, 3.7, 3.7, 8)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.39
-    j.block(0x4a3a2c, [Math.cos(a) * 3.55, 3.05, Math.sin(a) * 3.55], [0.08, 1, 0.08])
+  const z = d / 2
+  j.on('concrete').block([0xb0aa98, 0x9aa4a8, 0xa89a8a][variant % 3], [0, h / 2, 0], [w, h, d])
+  j.on('plain').block(0x3a5a7a, [0, h - 0.35, z + 0.03], [w + 0.1, 0.6, 0.1])
+  j.block(0x2a2c30, [0, h + 0.06, 0], [w + 0.2, 0.14, d + 0.2])
+  j.block(0x8f9498, [-1.4, 1.5, z + 0.06], [3.2, 3, 0.08])
+  for (let y = 0.3; y < 3; y += 0.3) j.block(0x6f7478, [-1.4, y, z + 0.11], [3.2, 0.03, 0.02])
+  s.door(1.3, z, 0x3a5a7a, 0.9, 2.1)
+  s.win(2.5, 1.7, z, 1, 1.1, 0, 0.7)
+  j.on('glow').block(0xffd060, [0.2, h - 0.35, z + 0.1], [2.4, 0.2, 0.03])
+  s.win(w / 2, 2.2, 0, 1.4, 0.8, 1, 0.3)
+  // Reifenstapel und Ölfass.
+  j.on('plain')
+  for (let i = 0; i < 4; i++) j.round(0x15161a, [w / 2 + 0.7, 0.14 + i * 0.27, 1.5], 0.26, 0.42, 0.42, 10)
+  j.round(0x3a6a8a, [w / 2 + 0.6, 0.5, 0.3], 1, 0.32, 0.32, 10)
+  j.round(IRON, [-2.6, h + 0.9, -1.5], 1.6, 0.14, 0.14, 8)
+  return s.finish(w, d, [1.2, 2.4, z + 2, 8])
+}
+function shed(s: Site, kind: HouseKind, variant: number): House {
+  const barn = kind === 'barn'
+  const w = barn ? 6.8 : 6.6,
+    d = 6.2,
+    h = barn ? 3.8 : 3.6
+  const wall = barn ? 0x8a2e28 : [0x6f8088, 0x8a7a64, 0x5f7068][variant % 3]
+  const j = s.j
+  const z = d / 2
+  j.on('siding').block(wall, [0, h / 2, 0], [w, h, d])
+  s.roof(['siding', wall], barn ? SHINGLE[0] : 0x6a6e70, w, d, h, barn ? 3.2 : 1.6, 'z', 0.45)
+  // Großes Tor mit weißem Kreuzband.
+  j.on('wood').block(barn ? 0x7a2a24 : 0x5a6a70, [0, 1.5, z + 0.05], [3.2, 3, 0.08])
+  j.on('plain')
+  for (const x of [-1.6, 0, 1.6]) j.block(TRIM, [x, 1.5, z + 0.1], [0.1, 3, 0.04])
+  for (const y of [0.05, 3]) j.block(TRIM, [0, y, z + 0.1], [3.3, 0.1, 0.04])
+  if (barn) {
+    for (const q of [-1, 1]) {
+      j.beam(TRIM, [q * 0.1, 0.1, z + 0.1], [q * 1.5, 2.95, z + 0.1], 0.09, 0.03)
+      j.beam(TRIM, [q * 1.5, 0.1, z + 0.1], [q * 0.1, 2.95, z + 0.1], 0.09, 0.03)
+    }
+    j.on('wood').block(0x5a1e1a, [0, h + 1.3, z + 0.05], [1.1, 1.2, 0.08])
+    j.on('plain').block(TRIM, [0, h + 1.95, z + 0.08], [1.3, 0.1, 0.06])
+  } else j.on('glow').block(0xffd9a0, [w / 2 - 0.9, 3.1, z + 0.12], [0.3, 0.2, 0.12])
+  s.win(w / 2, 2.2, 0, 1, 0.8, 1, 0.3)
+  s.win(-w / 2, 2.2, 0, 1, 0.8, 3, 0.3)
+  if (kind === 'boathouse') {
+    j.on('plain').ball(0xb04a2e, [w / 2 + 0.4, 0.3, 1.6], [0.28, 0.3, 0.28])
+    j.on('wood').beam(0x6a5240, [w / 2 + 0.3, 0, -1], [w / 2 + 0.3, 4, -1], 0.1)
   }
-  j.facet(0x3f4030, [0, 9.7, 0], [1.9, 1.3, 2.1])
-  // Flügel an der Vorderseite, einer ist abgebrochen.
-  const hub: [number, number, number] = [0, 9.6, 2.3]
-  j.beam(0x25282e, [0, 9.6, 1.2], hub, 0.3)
-  for (let i = 0; i < 4; i++) {
-    const a = i * (Math.PI / 2) + 0.5
-    const len = i === 2 ? 3 : 6.2
-    const tip: [number, number, number] = [Math.cos(a) * len, 9.6 + Math.sin(a) * len, 2.3]
-    j.beam(0x25282e, hub, tip, 0.14)
-    for (let k = 1; k < len; k += 0.9) {
-      const px = Math.cos(a) * k,
-        py = 9.6 + Math.sin(a) * k
-      j.beam(0x4a3a2c, [px, py, 2.3], [px - Math.sin(a) * 1.1, py + Math.cos(a) * 1.1, 2.3], 0.06)
+  return s.finish(w, d)
+}
+function lookout(s: Site): House {
+  // Alter Ausguck am Hafen: weißer Holzturm mit Laterne.
+  const j = s.j
+  j.on('concrete').round(CONCRETE, [0, 0.4, 0], 0.8, 2.5, 2.4, 10)
+  j.on('siding')
+  for (let i = 0; i < 4; i++) j.round(i % 2 ? 0xb03a2e : 0xdedad0, [0, 2.1 + i * 2.6, 0], 2.6, 2.2 - i * 0.22, 1.98 - i * 0.22, 12)
+  j.on('plain').round(IRON, [0, 11.3, 0], 0.24, 2, 2, 12)
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2
+    j.block(IRON, [Math.cos(a) * 1.9, 11.9, Math.sin(a) * 1.9], [0.05, 1, 0.05])
+  }
+  j.round(IRON, [0, 12.4, 0], 0.07, 1.95, 1.95, 12)
+  j.on('glow').round(0xffe2a0, [0, 12.4, 0], 1.6, 0.9, 0.9, 10)
+  j.on('plain').round(0x6a2a24, [0, 13.8, 0], 1.2, 1.3, 0.05, 12)
+  j.block(IRON, [0, 14.7, 0], [0.06, 0.8, 0.06])
+  s.door(0, 2.36, 0x7a2a24, 0.9, 2)
+  s.win(0, 5.6, 1.92, 0.5, 0.9, 0, 0.6)
+  return s.finish(5, 5)
+}
+function waterTower(s: Site): House {
+  // Wasserturm: das Wahrzeichen jeder Kleinstadt.
+  const j = s.j.on('plain')
+  const top = 9
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    j.tube(0x8a9498, [sx * 2.6, 0, sz * 2.6], [sx * 1.7, top, sz * 1.7], 0.14, 0.12, 6)
+    j.on('concrete').block(CONCRETE, [sx * 2.6, 0.15, sz * 2.6], [0.7, 0.3, 0.7])
+    j.on('plain')
+    for (const y of [3, 6]) {
+      const r0 = 2.6 - (y / top) * 0.9,
+        r1 = 2.6 - ((y - 3) / top) * 0.9
+      j.tube(0x6f787c, [sx * r1, y - 3, sz * r1], [-sz * r0, y, sx * r0], 0.04, 0.04, 5)
+      j.tube(0x6f787c, [sx * r0, y, sz * r0], [-sz * r0, y, sx * r0], 0.05, 0.05, 5)
     }
   }
-  s.door(0, 2.92, 1, 2, 0x33302a)
-  s.win(0, 5, 2.42, 0.6, 0.9, 0, 0.5, false)
-  s.win(0, 7.4, 1.96, 0.5, 0.7, 0, 0.3, false)
-  return s.finish(6.4, 6.2, undefined, 0.3)
+  j.tube(0x8a9498, [0, 0, 0], [0, top, 0], 0.22, 0.22, 8)
+  j.round(0xc8ccc4, [0, top + 1.6, 0], 3.2, 2.7, 2.7, 16)
+  j.round(0x4a7a8a, [0, top + 1.9, 0], 0.7, 2.72, 2.72, 16)
+  j.round(0xb0b4ac, [0, top - 0.25, 0], 0.5, 1.6, 2.7, 16)
+  j.round(0x8a9498, [0, top + 3.8, 0], 1.2, 2.75, 0.1, 16)
+  j.round(0x6f787c, [0, top + 0.1, 0], 0.08, 3.1, 3.1, 16)
+  j.on('glow').ball(0xff4030, [0, top + 4.6, 0], [0.14, 0.14, 0.14])
+  j.on('plain').tube(0x6f787c, [2.9, 0, 0.6], [2.9, top + 0.2, 0.6], 0.04, 0.04, 5)
+  return s.finish(6, 6)
 }
 
 export function house(kind: HouseKind, seed: number, variant = 0): House {
   const s = new Site(seed)
   switch (kind) {
     case 'cottage':
-      return cottage(s, variant)
+      return variant === 1 ? ranch(s) : variant === 2 ? splitLevel(s) : twoStorey(s)
     case 'fisher':
-      return fisher(s)
+      return bungalow(s)
     case 'townhall':
       return townhall(s)
     case 'firehouse':
       return firehouse(s)
     case 'chapel':
-      return chapel(s)
+      return church(s)
     case 'school':
       return school(s)
     case 'tower':
-      return tower(s)
+      return lookout(s)
     case 'mill':
-      return mill(s)
+      return waterTower(s)
+    case 'inn':
+      return diner(s)
     case 'workshop':
+      return garage(s, variant)
     case 'boathouse':
     case 'warehouse':
     case 'barn':
       return shed(s, kind, variant)
     default:
-      return townhouse(s, kind)
+      return storefront(s, kind)
   }
 }

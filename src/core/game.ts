@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { light } from '../gfx/materials'
+import { createPost } from '../gfx/post'
 import { de } from '../i18n/de'
 import { sfx } from '../audio/sfx'
 import { Figure, type Extra } from '../entities/figure'
@@ -34,6 +35,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   let atmo = createAtmosphere(world, renderer, settings.quality !== 'low')
   const camera = new T.PerspectiveCamera(42, 1, 1, 700)
   const focus = new T.Vector3()
+  const post = createPost(renderer, scene, camera)
 
   let s: Save = newSave()
   let slot = 0
@@ -596,6 +598,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const w = innerWidth,
       hgt = innerHeight
     renderer.setSize(w, hgt, false)
+    post.resize(w, hgt, settings.quality)
     camera.aspect = w / hgt
     camera.updateProjectionMatrix()
   }
@@ -618,9 +621,10 @@ export function startGame(canvas: HTMLCanvasElement) {
         perf.slow = perf.n / perf.t < 26 ? perf.slow + 1 : 0
         perf.t = perf.n = 0
         if (perf.slow >= 2) {
-          settings.quality = 'low'
+          settings.quality = settings.quality === 'high' ? 'medium' : 'low'
+          perf.slow = 0
           host.applySettings()
-          ui.toast(`${de.menu.grafik}: ${de.menu.q.low}`)
+          ui.toast(`${de.menu.grafik}: ${de.menu.q[settings.quality]}`)
         }
       }
     }
@@ -701,7 +705,7 @@ export function startGame(canvas: HTMLCanvasElement) {
     const dist = (running ? 19 + camSpeed * 0.7 : 60) * ui.input.zoom * portrait
     camera.position.set(focus.x, focus.y + dist * 0.86, focus.z + dist * 0.52)
     camera.lookAt(focus.x, focus.y + 1, focus.z - 1.5)
-    atmo.update(dt, running ? tide.day : 0.72, drueben, focus)
+    atmo.update(dt, running ? tide.day : 0.72, drueben, focus, running && s.flags.springflut && !s.flags.station_aus ? 1 : 0)
 
     if (running)
       ui.hud({
@@ -712,7 +716,7 @@ export function startGame(canvas: HTMLCanvasElement) {
         hidden,
         endlauf: s.flags.ende ? 0 : (s.vars.endlauf ?? 0),
       })
-    renderer.render(scene, camera)
+    post.render(atmo.night, drueben, camera.position.distanceTo(focus))
     requestAnimationFrame(frame)
   }
 
