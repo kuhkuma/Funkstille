@@ -490,12 +490,18 @@ export function createUI(host: Host) {
       ].filter(Boolean) as HTMLElement[]))
     }
     const slots = (fresh: boolean) => {
+      let armed = -1
       el.replaceChildren(h('h1', '', de.title), h('h3', '', fresh ? de.menu.neu : de.menu.laden))
       for (let i = 0; i < SLOTS; i++) {
         const s = loadSlot(i)
         const info = s ? `${de.menu.kapitel} ${Math.min(5, s.chapter)} · ${de.chapters[s.chapter]} · ${Math.round(s.played / 60)} min` : de.menu.leer
         const b = btn('wide', null, () => {
-          if (fresh && s && !confirm(de.menu.ueberschreiben)) return
+          // Zweites Tippen bestätigt das Überschreiben (kein Browser-Dialog nötig).
+          if (fresh && s && armed !== i) {
+            armed = i
+            b.lastElementChild!.textContent = de.menu.ueberschreiben
+            return
+          }
           if (!fresh && !s) return
           begin(i, fresh)
         })

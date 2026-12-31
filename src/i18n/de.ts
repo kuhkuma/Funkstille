@@ -15,7 +15,7 @@ export const de = {
     zurueck: 'Zurück',
     start: 'Start',
     loeschen: 'Löschen',
-    ueberschreiben: 'Diesen Spielstand überschreiben?',
+    ueberschreiben: 'Belegt – noch einmal tippen zum Überschreiben',
     pause: 'Pause',
     titel: 'Zum Titel',
     slot: 'Platz',
