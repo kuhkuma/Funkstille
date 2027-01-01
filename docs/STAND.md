@@ -4,10 +4,10 @@
 - **Kurzbeschreibung:** Küstendorf an der Nordsee, 1987. Mia sucht ihren verschwundenen Bruder Jonas per Funk und wechselt bei Ebbe ins Drüben.
 - **Letzte Aktualisierung:** 1. Januar 2027
 - **Entwicklungsversion:** Pixel-Fassung mit drei Orten im Zweig `claude/festive-heisenberg-i8djdw`
-- **Veröffentlichte Version:** 3D-Spiel im Zweig `main`
-- **Produktions-URL:** GitHub Pages, hier nicht geprüft
+- **Veröffentlichte Version:** noch keine (GitHub Pages muss im Repo erst eingeschaltet werden)
+- **Produktions-URL:** geplant https://kuhkuma.github.io/Funkstille/ (Pixel-Fassung), `/3d.html` (3D-Spiel)
 - **Test-URL:** privates Claude-Artefakt „Funkstille – Pixel-Test“
-- **Veröffentlichungsstatus:** Pixel-Test nicht veröffentlicht
+- **Veröffentlichungsstatus:** vorbereitet; danach veröffentlicht jeder Push auf den Arbeitszweig automatisch
 
 ## Richtung
 Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalten Schauplätzen. US-Vorstadt und Seitenansicht werden nicht weiterverfolgt.

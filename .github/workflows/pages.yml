@@ -1,7 +1,7 @@
 name: GitHub Pages
 on:
   push:
-    branches: [main]
+    branches: [claude/festive-heisenberg-i8djdw]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # Die Startadresse zeigt die Pixel-Fassung, das ältere 3D-Spiel liegt unter 3d.html.
+      - run: mv dist/index.html dist/3d.html && cp dist/pixel.html dist/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
