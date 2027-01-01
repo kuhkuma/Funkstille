@@ -28,7 +28,7 @@
       #talk.ready { opacity: 1; border-color: #ffb347; background: rgba(150, 84, 20, .85); }
       #pad { position: fixed; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid rgba(220, 230, 250, .3); background: rgba(11, 16, 32, .35); pointer-events: none; }
       #pad i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(244, 234, 210, .55); }
-      @media (orientation: portrait), (max-width: 640px) { #goal { top: calc(max(10px, env(safe-area-inset-top)) + 74px); left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; max-width: calc(100vw - 110px); } #say { bottom: max(176px, calc(env(safe-area-inset-bottom) + 156px)); max-width: 84vw; } }
+      @media (orientation: portrait), (max-width: 640px) { #goal { top: calc(max(10px, env(safe-area-inset-top)) + 74px); left: auto; right: max(12px, env(safe-area-inset-right)); transform: none; max-width: calc(100vw - 110px); } #say { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 132px); max-width: 84vw; } }
       @media (pointer: fine) { #pad { display: none; } }
     </style>
   </head>
