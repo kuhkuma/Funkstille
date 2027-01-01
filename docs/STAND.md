@@ -1,6 +1,32 @@
 # Funkstille – Stand
 
-Stand: 1. Januar 2027 · Arbeitszweig `claude/festive-heisenberg-i8djdw`
+- **Kategorie:** Spiel (Browser, Mystery-Abenteuer)
+- **Kurzbeschreibung:** Küstendorf an der Nordsee, 1987. Mia sucht ihren verschwundenen Bruder Jonas per Funk und wechselt bei Ebbe ins Drüben.
+- **Letzte Aktualisierung:** 1. Januar 2027
+- **Entwicklungsversion:** Pixel-Testszene im Zweig `claude/festive-heisenberg-i8djdw`
+- **Veröffentlichte Version:** 3D-Spiel im Zweig `main`
+- **Produktions-URL:** GitHub Pages, hier nicht geprüft
+- **Test-URL:** privates Claude-Artefakt „Funkstille – Pixel-Test“
+- **Veröffentlichungsstatus:** Pixel-Test nicht veröffentlicht
+
+## Richtung
+Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalten Schauplätzen. US-Vorstadt und Seitenansicht werden nicht weiterverfolgt.
+
+## Pixel-Test (neu)
+- Seite `pixel.html`, Code in `src/pixel/`, Gezeiten aus dem Hauptspiel (`src/systems/tide.ts`).
+- Quellbilder in `assets/pixel-test/`, Aufbereitung mit `python3 scripts/pixel-assets.py` (Ergebnis in `public/pixel-test/`, rund 1,4 MB).
+- Mia fährt frei über Straße und Wege (Touch-Stick, Pfeiltasten, WASD), Ansicht seitlich, von vorn und von hinten.
+- Dächer, Hecken, Mauern und Laterne verdecken sie richtig.
+- Am Deichtor wird das Signal klar; bei Ebbe wechselt „Funken“ ins Drüben und zurück. Kommt die Flut, kehrt Mia von selbst zurück.
+- Tippen auf die Gezeitenanzeige wartet bis zur Ebbe. Das Watt läuft sichtbar voll.
+- Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (Bilder `docs/screens/pixel-*.jpg`).
+
+Bekannte Einschränkungen:
+- Nur eine Szene, keine Nachbarorte, kein Ton, kein Speichern.
+- Auf einem echten Handy noch nicht gemessen.
+- Fahrfläche, Fenster und Masken sind für dieses Bild von Hand gesetzt.
+
+Nächste Schritte: Handytest, zweiter Schauplatz (Hafen) mit Übergang, danach Story und Rätsel aus dem 3D-Spiel übernehmen.
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.
@@ -10,7 +36,7 @@ Stand: 1. Januar 2027 · Arbeitszweig `claude/festive-heisenberg-i8djdw`
 - Letzter Durchspieltest: bestanden (Stand vor Pixel-Look und weichem Ausblenden).
 - Zurückgestellt: Umstieg auf fertige 3D-Modellpakete (Download von hier nicht möglich).
 
-## 2D-Test (neu, eigenständig)
+## 2D-Test in Seitenansicht (abgelöst)
 Gemalte Szene in Seitenansicht, unabhängig vom 3D-Spiel.
 
 - Seite: `public/2d-test/index.html` (reines Canvas, keine Abhängigkeiten); nach dem Bauen unter `/2d-test/`.
