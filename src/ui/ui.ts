@@ -345,6 +345,12 @@ export function createUI(host: Host) {
             host.applySettings()
             draw()
           }),
+          btn('wide', `${de.menu.pixel}: ${de.menu.px[set.pixel]}`, () => {
+            set.pixel = ({ off: 'fine', fine: 'medium', medium: 'coarse', coarse: 'off' } as const)[set.pixel]
+            storeSettings(set)
+            host.applySettings()
+            draw()
+          }),
           h('div', 'wide', h('b', '', de.menu.hilfe), h('small', '', de.menu.hilfeText)),
           btn('wide', de.menu.titel, () => (host.saveNow(), close(), host.toTitle())),
         )
@@ -482,6 +488,12 @@ export function createUI(host: Host) {
         btn('wide', `${de.menu.ton}: ${set.sound ? de.menu.an : de.menu.aus}`, () => ((set.sound = !set.sound), storeSettings(set), host.applySettings(), main())),
         btn('wide', `${de.menu.grafik}: ${de.menu.q[set.quality]}`, () => {
           set.quality = set.quality === 'low' ? 'medium' : set.quality === 'medium' ? 'high' : 'low'
+          storeSettings(set)
+          host.applySettings()
+          main()
+        }),
+        btn('wide', `${de.menu.pixel}: ${de.menu.px[set.pixel]}`, () => {
+          set.pixel = ({ off: 'fine', fine: 'medium', medium: 'coarse', coarse: 'off' } as const)[set.pixel]
           storeSettings(set)
           host.applySettings()
           main()

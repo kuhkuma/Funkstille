@@ -8,6 +8,8 @@ export const SLOTS = 3
 export interface Settings {
   sound: boolean
   quality: 'low' | 'medium' | 'high'
+  /** 3D-Pixel-Look: aus oder eine von drei Körnungen. */
+  pixel: 'off' | 'fine' | 'medium' | 'coarse'
 }
 export function newSave(): Save {
   return {
@@ -37,9 +39,9 @@ export function storeSlot(i: number, s: Save) {
 export const deleteSlot = (i: number) => localStorage.removeItem(KEY + i)
 export function loadSettings(): Settings {
   try {
-    return { sound: true, quality: 'medium', ...JSON.parse(localStorage.getItem('funkstille.settings') ?? '{}') }
+    return { sound: true, quality: 'medium', pixel: 'off', ...JSON.parse(localStorage.getItem('funkstille.settings') ?? '{}') }
   } catch {
-    return { sound: true, quality: 'medium' }
+    return { sound: true, quality: 'medium', pixel: 'off' }
   }
 }
 export const storeSettings = (s: Settings) => {

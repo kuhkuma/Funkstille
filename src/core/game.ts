@@ -29,6 +29,8 @@ export function startGame(canvas: HTMLCanvasElement) {
   // ?grafik=low|medium|high legt die Stufe fest und schaltet die Automatik ab.
   const forced = new URLSearchParams(location.search).get('grafik')
   if (forced === 'low' || forced === 'medium' || forced === 'high') settings.quality = forced
+  const forcedPixel = new URLSearchParams(location.search).get('pixel')
+  if (forcedPixel === 'off' || forcedPixel === 'fine' || forcedPixel === 'medium' || forcedPixel === 'coarse') settings.pixel = forcedPixel
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   const world = buildWorld()
   const { scene } = world
@@ -36,6 +38,7 @@ export function startGame(canvas: HTMLCanvasElement) {
   const camera = new T.PerspectiveCamera(42, 1, 1, 700)
   const focus = new T.Vector3()
   const post = createPost(renderer, scene, camera)
+  const snapAxis = new T.Vector3()
   const coneMat = new T.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.05, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false })
   const cone = new T.Mesh(new T.ConeGeometry(3.4, 10, 20, 1, true).translate(0, -5, 0).rotateX(-Math.PI / 2 - 0.1), coneMat)
   cone.renderOrder = 6
@@ -604,7 +607,8 @@ export function startGame(canvas: HTMLCanvasElement) {
     const w = innerWidth,
       hgt = innerHeight
     renderer.setSize(w, hgt, false)
-    post.resize(w, hgt, settings.quality)
+    post.resize(w, hgt, settings.quality, settings.pixel)
+    atmo.pointScale(post.rows ? Math.max(0.35, post.rows / (hgt * renderer.getPixelRatio())) : 1)
     camera.aspect = w / hgt
     camera.updateProjectionMatrix()
   }
@@ -723,6 +727,16 @@ export function startGame(canvas: HTMLCanvasElement) {
     const dist = (running ? 16 + camSpeed * 0.6 : 60) * ui.input.zoom * portrait
     camera.position.set(focus.x, focus.y + dist * 0.67, focus.z + dist * 0.74)
     camera.lookAt(focus.x, focus.y + 1.6, focus.z - 1)
+    if (post.rows) {
+      // Pixel-Look: Die Kamera rückt nur in ganzen Bildpunkten weiter, sonst flimmern die Kanten.
+      camera.updateMatrixWorld()
+      const unit = (2 * dist * Math.tan((camera.fov * Math.PI) / 360)) / post.rows
+      for (const axis of [0, 1]) {
+        snapAxis.setFromMatrixColumn(camera.matrixWorld, axis)
+        const along = camera.position.dot(snapAxis)
+        camera.position.addScaledVector(snapAxis, Math.round(along / unit) * unit - along)
+      }
+    }
     atmo.update(dt, running ? tide.day : 0.72, drueben, focus, running && s.flags.springflut && !s.flags.station_aus ? 1 : 0, dread)
 
     if (running)
