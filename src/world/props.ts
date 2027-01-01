@@ -437,7 +437,7 @@ export function wires(a: [number, number, number], b: [number, number, number]):
     for (let i = 0; i <= N; i++) {
       const t = i / N
       const p: [number, number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + y - Math.sin(t * Math.PI) * 0.9, a[2] + (b[2] - a[2]) * t + off]
-      if (prev) j.tube(0x15171a, prev, p, 0.04, 0.04, 4)
+      if (prev) j.tube(0x15171a, prev, p, 0.02, 0.02, 4)
       prev = p
     }
   }

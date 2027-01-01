@@ -174,8 +174,8 @@ export function buildWorld() {
       stamp(props.vehicle(kind, paint), x, z, yaw)
       colliders.add({ x, z, w: 1.9, d: 4.7, yaw })
     }
-    // Strommasten an der Südseite, Leitungen hängen durch.
-    const poles: [number, number][] = [[-148, 5.4], [-126, 6], [-104, 6.9], [-82, 6.2], [-63, 5.3], [-38, 6], [-20, 5.6]]
+    // Strommasten hinter den Gärten der Nordseite: so hängt nie eine Leitung vor der Kamera.
+    const poles: [number, number][] = [[-100, -23.5], [-81, -24], [-67, -23.2], [-53, -24], [-36, -23.5]]
     poles.forEach(([x, z], i) => {
       stamp(props.powerPole(i % 2 === 0), x, z, 0)
       colliders.add({ x, z, w: 0.4, d: 0.4, yaw: 0 })

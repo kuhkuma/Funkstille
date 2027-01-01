@@ -78,6 +78,7 @@ export type Look = 'world' | 'figure' | 'window'
 /** `figure` behält im Drüben die Farbe, `window` leuchtet nachts von innen. */
 export function lit<M extends T.Material>(m: M, look: Look = 'world') {
   m.dithering = true
+  if (look !== 'figure') m.alphaToCoverage = true
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, light)
     shader.vertexShader = vertexHead + shader.vertexShader.replace('#include <project_vertex>', vertexBody)
@@ -86,18 +87,22 @@ export function lit<M extends T.Material>(m: M, look: Look = 'world') {
       f = f.replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
+        // Sichtfenster zur Spielfigur: ein Kegel, der zur Kamera hin weiter wird. Der Rand
+        // läuft über die Kantenglättung weich aus, ohne Punktraster.
+        float fsCut = 0.;
         if (vWPos.y > uFocus.y - .4) {
           vec3 cf = uFocus - cameraPosition; float cl = length(cf); cf /= cl;
           vec3 cp = vWPos - cameraPosition; float ct = dot(cp, cf);
-          float cut = (1. - smoothstep(3., 3.9, length(cp - cf * ct))) * step(ct, cl - 2.2);
-          if (cut > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * .98 + .01) discard;
+          float cr = 3. + max(0., cl - ct) * .3;
+          fsCut = (1. - smoothstep(cr, cr + 1.2, length(cp - cf * ct))) * (1. - smoothstep(cl - 3.2, cl - 2., ct));
+          if (fsCut > .5) discard;
         }`,
       )
     if (look === 'window')
       f = f.replace('#include <color_fragment>', 'vec3 fsPane = diffuseColor.rgb * vColor.rgb; diffuseColor.rgb = fsPane * .1;')
     f = f.replace(
       '#include <opaque_fragment>',
-      lampCode + (look === 'window' ? 'outgoingLight += fsPane * uGlow;' : '') + (look === 'figure' ? '' : gradeCode) + '#include <opaque_fragment>',
+      lampCode + (look === 'window' ? 'outgoingLight += fsPane * uGlow;' : '') + (look === 'figure' ? '' : gradeCode) + '#include <opaque_fragment>' + (look === 'figure' ? '' : '\ngl_FragColor.a = 1. - fsCut * 2.;'),
     )
     shader.fragmentShader = f
   }
