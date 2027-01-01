@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="claude:search" content="Funkstille 2D-Test: gemalte Straße in Seitenansicht, Mia auf dem Rad, Wechsel ins Drüben">
+<title>Funkstille – 2D-Test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07090f; overflow: hidden; overscroll-behavior: none; }
+  body { font: 600 14px/1.3 system-ui, sans-serif; color: #f1e6cf; -webkit-user-select: none; user-select: none; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; gap: 10px; align-items: center;
+    background: rgba(10, 14, 24, .72); border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; padding: 8px 12px; }
+  #bars { display: flex; gap: 3px; align-items: flex-end; height: 18px; }
+  #bars i { width: 5px; background: #3a4356; border-radius: 1px; transition: background .2s; }
+  #bars i.on { background: #f2a33c; }
+  #freq { font-family: ui-monospace, monospace; color: #f2a33c; }
+  #note { opacity: .85; font-weight: 500; }
+  .btn { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); width: 68px; height: 68px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2);
+    background: rgba(10, 14, 24, .6); color: #f1e6cf; font: inherit; font-size: 24px; display: grid; place-items: center; }
+  .btn.down { background: rgba(242, 163, 60, .35); }
+  #left { left: max(18px, env(safe-area-inset-left)); }
+  #right { left: calc(max(18px, env(safe-area-inset-left)) + 82px); }
+  #radio { right: max(18px, env(safe-area-inset-right)); width: 84px; height: 84px; font-size: 14px; opacity: .45; transition: opacity .3s, box-shadow .3s, border-color .3s; }
+  #radio.ready { opacity: 1; border-color: #f2a33c; box-shadow: 0 0 22px rgba(242, 163, 60, .6); }
+  #turn { position: fixed; inset: 0; background: #07090f; display: none; place-items: center; text-align: center; padding: 24px; font-size: 18px; z-index: 5; }
+  @media (orientation: portrait) { #turn { display: grid; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="bars"><i style="height:5px"></i><i style="height:8px"></i><i style="height:11px"></i><i style="height:14px"></i><i style="height:18px"></i></div><span id="freq">94.5 MHz</span><span id="note"></span></div>
+<button class="btn" id="left" aria-label="Nach links">◀</button>
+<button class="btn" id="right" aria-label="Nach rechts">▶</button>
+<button class="btn" id="radio">Funk</button>
+<div id="turn">Bitte das Handy quer halten.</div>
+<script>
+// Funkstille – 2D-Test: gemalte Szene in Seitenansicht. Eigenständig, ohne das 3D-Spiel.
+const W = 1944, H = 809            // Größe der gemalten Szene
+const GROUND = 778                 // Unterkante der Räder auf dem Gehweg
+const FOREST = 950                 // Mitte des Waldrands: hier wird das Signal klar
+const LAMP = [742, 172]            // Laternenkopf
+const WINDOWS = [[298, 255], [430, 255], [224, 396], [456, 396], [1416, 264], [1542, 264], [1485, 170], [1338, 396], [1462, 396], [1560, 396], [1636, 396]]
+const FRAME = { w: 380, h: 360, n: 4, show: 250 }  // Feld im Figurenbild, gezeigte Höhe in Szenenpunkten
+
+const canvas = document.getElementById('c'), g = canvas.getContext('2d')
+const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src })
+const el = (id) => document.getElementById(id)
+const state = { x: 420, v: 0, dir: 1, cam: 0, pedal: 0, wheel: 0, there: 0, target: 0, t: 0, signal: 0 }
+const keys = { left: false, right: false }
+let vw = 0, vh = 0, scale = 1, px = 1
+
+function resize() {
+  px = Math.min(devicePixelRatio || 1, 2)
+  vw = innerWidth; vh = innerHeight
+  canvas.width = Math.round(vw * px); canvas.height = Math.round(vh * px)
+  // Die Szene ist etwas höher als der Bildschirm, damit die Kamera seitlich Platz zum Folgen hat.
+  scale = Math.max((vh * 1.18) / H, vw / (W * 0.82))
+}
+addEventListener('resize', resize)
+
+// ---------- Eingabe ----------
+const hold = (id, key) => {
+  const b = el(id)
+  const set = (on) => (e) => { e.preventDefault(); keys[key] = on; b.classList.toggle('down', on) }
+  b.addEventListener('pointerdown', set(true)); b.addEventListener('pointerup', set(false))
+  b.addEventListener('pointercancel', set(false)); b.addEventListener('pointerleave', set(false))
+}
+hold('left', 'left'); hold('right', 'right')
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true
+  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true
+  if ((e.key === ' ' || e.key === 'e' || e.key === 'Enter') && !e.repeat) tune()
+})
+addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false
+  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false
+})
+el('radio').addEventListener('pointerdown', (e) => { e.preventDefault(); tune() })
+/** Funkgerät: Nur bei klarem Signal am Waldrand kippt die Welt – und an derselben Stelle zurück. */
+function tune() { if (state.signal > 0.8) state.target = state.target ? 0 : 1 }
+
+// ---------- Leben im Bild ----------
+const rnd = (a, b) => a + Math.random() * (b - a)
+const leaves = Array.from({ length: 46 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(5, 11), p: rnd(0, 6), v: rnd(26, 60), hue: Math.floor(rnd(0, 4)) }))
+const LEAF = ['#d8701c', '#e8902e', '#b8401e', '#c8862a']
+const fog = Array.from({ length: 9 }, (_, i) => ({ x: rnd(0, W), y: rnd(560, 760), r: rnd(220, 420), v: rnd(8, 22) * (i % 2 ? 1 : -0.6) }))
+let fogBlob
+function makeFog() {
+  fogBlob = document.createElement('canvas'); fogBlob.width = fogBlob.height = 128
+  const c = fogBlob.getContext('2d'), grd = c.createRadialGradient(64, 64, 0, 64, 64, 64)
+  grd.addColorStop(0, 'rgba(255,255,255,.5)'); grd.addColorStop(1, 'rgba(255,255,255,0)')
+  c.fillStyle = grd; c.fillRect(0, 0, 128, 128)
+}
+const glow = (x, y, r, color, alpha) => {
+  const grd = g.createRadialGradient(x, y, 0, x, y, r)
+  grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(0,0,0,0)')
+  g.globalAlpha = alpha; g.fillStyle = grd; g.fillRect(x - r, y - r, r * 2, r * 2)
+}
+const noise = (t, k) => Math.sin(t * 7.1 + k) * Math.sin(t * 2.3 + k * 1.7) * Math.sin(t * 13.7 + k * 0.3)
+
+let img
+function frame(now) {
+  const dt = Math.min(0.05, (now - (frame.last || now)) / 1000); frame.last = now
+  const s = state; s.t += dt
+  // Sanft anfahren und ausrollen.
+  const want = (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
+  const top = 330
+  if (want) { s.v += want * 520 * dt; s.dir = want } else s.v -= Math.sign(s.v) * Math.min(Math.abs(s.v), 380 * dt)
+  s.v = Math.max(-top, Math.min(top, s.v))
+  s.x += s.v * dt
+  if (s.x < 250) { s.x = 250; s.v = 0 } if (s.x > W - 110) { s.x = W - 110; s.v = 0 }
+  s.pedal += Math.abs(s.v) * dt * 0.034; s.wheel += (s.v * dt) / 43
+  s.there += Math.sign(s.target - s.there) * Math.min(Math.abs(s.target - s.there), dt / 1.6)
+  s.signal = Math.max(0, 1 - Math.abs(s.x - FOREST) / 720)
+  // Kamera folgt weich und schaut ein Stück voraus.
+  const viewW = vw / scale
+  const goal = Math.max(0, Math.min(W - viewW, s.x + s.dir * 90 - viewW / 2))
+  s.cam += (goal - s.cam) * Math.min(1, dt * 3.2)
+
+  g.setTransform(px * scale, 0, 0, px * scale, -s.cam * px * scale, (vh - H * scale) * px)
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1
+  g.drawImage(img.hier, 0, 0)
+  if (s.there > 0) { g.globalAlpha = s.there * s.there * (3 - 2 * s.there); g.drawImage(img.drueben, 0, 0) }
+  const here = 1 - s.there
+
+  // Fenster flimmern leicht, die Laterne flackert – im Drüben kalt und unruhig.
+  g.globalCompositeOperation = 'lighter'
+  WINDOWS.forEach(([x, y], i) => glow(x, y, 70, 'rgba(255,170,70,.5)', here * (0.16 + 0.1 * noise(s.t * 0.6, i * 3.1))))
+  const flick = 0.82 + 0.18 * noise(s.t, 1) - (noise(s.t * 0.7, 9) > 0.55 ? 0.5 : 0)
+  glow(LAMP[0], LAMP[1], 240, 'rgba(255,190,90,.55)', here * 0.55 * flick)
+  glow(LAMP[0], 700, 260, 'rgba(255,170,80,.3)', here * 0.3 * flick)
+  const cold = noise(s.t * 1.8, 4) > 0.1 ? 1 : 0.25
+  glow(LAMP[0], LAMP[1], 210, 'rgba(170,215,255,.6)', s.there * 0.5 * cold)
+
+  // Nebel zieht.
+  g.globalCompositeOperation = 'screen'
+  for (const f of fog) {
+    f.x += f.v * dt; if (f.x > W + f.r) f.x = -f.r; if (f.x < -f.r) f.x = W + f.r
+    g.globalAlpha = 0.14 + s.there * 0.16
+    g.drawImage(fogBlob, f.x - f.r, f.y - f.r * 0.32, f.r * 2, f.r * 0.64)
+  }
+
+  // Mia auf dem Rad.
+  g.globalCompositeOperation = 'source-over'
+  const k = FRAME.show / FRAME.h, fw = FRAME.w * k, n = Math.floor(s.pedal) % FRAME.n
+  g.save(); g.translate(s.x, GROUND); g.scale(s.dir, 1)
+  g.globalAlpha = 0.35; g.fillStyle = '#05070c'; g.beginPath(); g.ellipse(0, 2, fw * 0.42, 9, 0, 0, 7); g.fill()
+  // Speichen drehen sich mit.
+  g.globalAlpha = 0.55; g.strokeStyle = s.there > 0.5 ? '#9fb0c0' : '#c9c2b4'; g.lineWidth = 0.8
+  for (const cx of [-110 * k, 110 * k]) for (let i = 0; i < 9; i++) {
+    const a = s.wheel + (i * Math.PI) / 9
+    g.beginPath(); g.moveTo(cx - Math.cos(a) * 58 * k, -78 * k - Math.sin(a) * 58 * k); g.lineTo(cx + Math.cos(a) * 58 * k, -78 * k + Math.sin(a) * 58 * k); g.stroke()
+  }
+  g.globalAlpha = 1
+  if (here > 0.01) { g.globalAlpha = here; g.drawImage(img.mia, n * FRAME.w, 0, FRAME.w, FRAME.h, -fw / 2, -FRAME.show, fw, FRAME.show) }
+  if (s.there > 0.01) { g.globalAlpha = s.there; g.drawImage(img.miaThere, n * FRAME.w, 0, FRAME.w, FRAME.h, -fw / 2, -FRAME.show, fw, FRAME.show) }
+  // Lichtkegel der Fahrradlampe.
+  g.globalCompositeOperation = 'lighter'
+  const lx = 104 * k, ly = -196 * k, cone = g.createLinearGradient(lx, 0, lx + 360, 0)
+  cone.addColorStop(0, s.there > 0.5 ? 'rgba(190,225,255,.75)' : 'rgba(255,225,150,.8)'); cone.addColorStop(1, 'rgba(255,220,150,0)')
+  g.globalAlpha = 0.5 + 0.05 * noise(s.t * 2, 2); g.fillStyle = cone
+  g.beginPath(); g.moveTo(lx, ly - 3); g.lineTo(lx + 360, ly + 40); g.lineTo(lx + 360, 8); g.lineTo(lx + 150, 8); g.closePath(); g.fill()
+  glow(lx, ly, 22, 'rgba(255,240,200,.95)', 0.95)
+  g.save(); g.translate(lx + 250, 4); g.scale(1, 0.16); glow(0, 0, 170, 'rgba(255,215,150,.6)', 0.8); g.restore()
+  g.restore()
+
+  // Blätter fallen – im Drüben treibt nur noch fahle Asche.
+  g.globalCompositeOperation = 'source-over'
+  for (const l of leaves) {
+    l.y += l.v * dt * (1 - s.there * 0.6); l.x += (34 + Math.sin(s.t * 1.3 + l.p) * 46) * dt; l.p += dt * 2.4
+    if (l.y > H + 12) { l.y = -12; l.x = rnd(0, W) } if (l.x > W + 12) l.x = -12
+    g.save(); g.translate(l.x, l.y); g.rotate(l.p); g.globalAlpha = 0.9
+    g.fillStyle = s.there > 0.5 ? '#aebcc8' : LEAF[l.hue]
+    const size = l.s * (1 - s.there * 0.55)
+    g.beginPath(); g.ellipse(0, 0, size, size * 0.45 * Math.abs(Math.cos(l.p * 0.7)) + 1, 0, 0, 7); g.fill(); g.restore()
+  }
+  // Ränder abdunkeln.
+  g.setTransform(px, 0, 0, px, 0, 0); g.globalAlpha = 1
+  const vig = g.createRadialGradient(vw / 2, vh / 2, vh * 0.45, vw / 2, vh / 2, vw * 0.72)
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(2,4,10,.55)')
+  g.fillStyle = vig; g.fillRect(0, 0, vw, vh)
+
+  hud()
+  requestAnimationFrame(frame)
+}
+let shown = -1, ready = null
+function hud() {
+  const s = state, n = Math.round(s.signal * 5 + (s.signal < 0.8 ? Math.sin(s.t * 9) * 0.4 : 0))
+  if (n !== shown) { shown = n; [...el('bars').children].forEach((b, i) => b.classList.toggle('on', i < n)) }
+  const r = s.signal > 0.8
+  if (r !== ready || hud.there !== s.target) {
+    ready = r; hud.there = s.target
+    el('radio').classList.toggle('ready', r)
+    el('note').textContent = r ? (s.target ? 'Signal klar – zurück funken' : 'Signal klar – jetzt funken') : s.target ? 'Drüben · Rauschen' : 'Rauschen'
+  }
+}
+Promise.all(['strasse.webp', 'strasse_drueben.webp', 'mia_rad.webp', 'mia_rad_drueben.webp'].map(load)).then(([hier, drueben, mia, miaThere]) => {
+  img = { hier, drueben, mia, miaThere }
+  makeFog(); resize()
+  window.test2d = { state, keys, tune }
+  requestAnimationFrame(frame)
+})
+</script>
+</body>
+</html>
