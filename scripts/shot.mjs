@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-await page.goto('http://localhost:4179/?grafik=medium' + (process.env.PIXEL ? '&pixel=' + process.env.PIXEL : ''))
+await page.goto('http://localhost:4179/?grafik=medium')
 await page.waitForTimeout(2500)
 await page.screenshot({ path: `${out}/01-titel.png` })
 await page.getByText('Neues Spiel').click()

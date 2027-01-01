@@ -268,11 +268,6 @@ export function createAtmosphere(world: World, renderer: T.WebGLRenderer, shadow
     get night() {
       return glow
     },
-    /** Im Pixel-Look ist das Bild kleiner: Laub und Flocken entsprechend verkleinern. */
-    pointScale(f: number) {
-      ;(leaves.material as T.PointsMaterial).size = 0.2 * f
-      ;(flakes.material as T.PointsMaterial).size = 0.1 * f
-    },
     redrawShadows() {
       shadowClock = 99
     },

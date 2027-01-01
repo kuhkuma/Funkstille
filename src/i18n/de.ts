@@ -12,8 +12,6 @@ export const de = {
     aus: 'aus',
     grafik: 'Grafik',
     q: { low: 'sparsam', medium: 'normal', high: 'schön' } as Record<string, string>,
-    pixel: 'Pixel-Look',
-    px: { off: 'aus', fine: 'fein', medium: 'mittel', coarse: 'grob' } as Record<string, string>,
     zurueck: 'Zurück',
     start: 'Start',
     loeschen: 'Löschen',
