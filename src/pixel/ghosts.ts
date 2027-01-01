@@ -6,6 +6,7 @@ export interface Lure { x: number; y: number; left: number }
 const ROUTES: { path: [number, number][]; x: number; y: number }[] = [
   { path: [[1010, 575], [1530, 575]], x: 1500, y: 575 },
   { path: [[1060, 850], [1570, 850]], x: 1420, y: 850 },
+  { path: [[430, 575], [900, 575]], x: 840, y: 575 },
 ]
 export const spawn = (): Ghost[] => ROUTES.map(({ path, x, y }) => ({ x, y, dir: -1, leg: 0, step: 0, alert: 0, mode: 'runde', wait: 0, path, tx: x, ty: y }))
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, (ay - by) * 1.3)
@@ -16,12 +17,12 @@ export const range = (p: Prey) => (p.reed ? (p.light ? 130 : 0) : p.light ? 250 
 /** Ein Zeitschritt. Liefert, was gerade passiert ist. */
 export function roam(list: Ghost[], p: Prey, lure: Lure | null, dt: number) {
   let seen = false, caught = false, danger = 0
-  for (const q of list) {
+  for (const [i, q] of list.entries()) {
     const d = dist(q.x, q.y, p.x, p.y), ahead = Math.sign(p.x - q.x) === q.dir
     const r = range(p) * (ahead ? 1 : 0.7)
     const visible = d < r || (q.mode === 'jagd' && d < 95 && !p.reed) || (q.mode === 'jagd' && d < 60)
     const near = lure && dist(q.x, q.y, lure.x, lure.y)
-    if (lure && near! < (q.mode === 'jagd' ? 280 : 680)) { q.mode = 'licht'; q.tx = lure.x + (q.path[0][0] > 1020 ? 34 : -34); q.ty = lure.y; q.alert = Math.max(0, q.alert - dt) }
+    if (lure && near! < (q.mode === 'jagd' ? 280 : 680)) { q.mode = 'licht'; q.tx = lure.x + [-44, 40, 0][i % 3]; q.ty = lure.y; q.alert = Math.max(0, q.alert - dt) }
     else if (q.mode === 'licht') { q.mode = 'suche'; q.wait = 1.5 }
     if (q.mode !== 'licht') {
       if (visible) q.alert = Math.min(1, q.alert + dt * (0.5 + 1.5 * (1 - Math.min(1, d / Math.max(1, r)))))

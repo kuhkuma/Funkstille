@@ -20,21 +20,22 @@ Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalte
 - Gespräche mit Mama, Brodersen, Jonas und Tobi (`story.ts`), Notizbuch mit Gegenständen und Hinweisen, Zielanzeige.
 - Rätsel: Netzschuppen drüben öffnen, Öllampe hier holen, Schlüssel von Brodersen, Spule vom Kutter.
 - Funkorte zum Wechseln: Deichtor, Stegende (nach dem ersten Übergang), Ruderboot im Vorland.
-- Zwei Schatten im Vorland (`ghosts.ts`): Lampe ausschalten, im Schilf verstecken oder mit der Öllampe weglocken. Wer erwischt wird, steht wieder am Deich.
+- Ausbau (`extras.ts`): Frequenzen selbst einstellen, Kran-Rätsel mit Laufbrücke, Rufanlage mit zwei Fundstücken, sechs versteckte Funkspuren mit Geheimnis, Dinge zum Ansehen, zweistufige Tipps im Buch, Spielzeit am Kapitelende.
+- Drei Schatten im Vorland (`ghosts.ts`): Lampe ausschalten, im Schilf verstecken oder mit der Öllampe weglocken. Wer erwischt wird, steht wieder am Deich.
 - Geräusche komplett im Browser erzeugt (`audio.ts`), abschaltbar im Buch. Keine Musik.
 - Automatisches Speichern; ältere Spielstände werden übernommen.
 
-Letzte Änderungen: Gespräche, Notizbuch, vollständiges Hafenrätsel, Schatten, Geräusche, Kapitelende.
+Letzte Änderungen: Kapitel 1 ausgebaut (erster Test durch Björn: rund 10 Minuten, Ziel etwa 20).
 
 Bekannte Einschränkungen:
 - Auf einem echten Handy noch nicht gemessen; Klang nur technisch geprüft, nicht angehört.
-- Schwierigkeit und Spielzeit sind noch nicht mit Menschen getestet.
+- Schwierigkeit und Spielzeit nach dem Ausbau sind noch nicht mit Menschen getestet.
 - Fahrflächen, Lichter und Masken sind je Bild von Hand gesetzt.
 - Der Weg aufs Schiff ist nur als Abblende mit Text gelöst.
 
 Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (spielt das Rätsel komplett durch, Bilder in `docs/screens/pixel-*.jpg`). Letzter Lauf: bestanden.
 
-Nächste Schritte: Familientest von Kapitel 1, danach Kapitel 2 (Marktplatz, Krähenholz, Schrottplatz; Tobi, Karla und Ole).
+Nächste Schritte: Ausgebautes Kapitel 1 testen und Spielzeit prüfen, danach Kapitel 2 (Marktplatz, Krähenholz, Schrottplatz; Tobi, Karla und Ole).
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.

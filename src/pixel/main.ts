@@ -1,8 +1,9 @@
 // Funkstille – Pixel-Fassung: gemalte Schauplätze schräg von oben, unabhängig vom 3D-Spiel.
 import { advance, read, waitForEbb } from '../systems/tide'
 import type { Save } from '../core/types'
-import { BEACONS, BOAT, DIKE_GATE_Y, FOLK, H, PIER_Y, PLACES, SHED, W, atStation, inReed, inside, onLane, sizeAt, type PlaceId } from './scene'
-import { FLAGS, NAMES, TALK, fresh, goal, items, notes, type Line } from './story'
+import { BEACONS, BOAT, DIKE_GATE_Y, FOLK, H, LEVER, PIER_Y, PLACES, PLANK, SHED, W, atStation, inReed, inside, onLane, sizeAt, type PlaceId } from './scene'
+import { CRANE, PARTS, SECRET, SIGHTS, TAPES, TUNE, canTurn, closeness, craneStart, garble, hook } from './extras'
+import { FLAGS, NAMES, TALK, fresh, goal, hints, items, notes, tapes, type Line } from './story'
 import { roam, spawn, type Lure } from './ghosts'
 import * as audio from './audio'
 
@@ -49,7 +50,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) toggleLight()
   if (e.code === 'KeyQ' && !e.repeat) placeLure()
   if (e.code === 'KeyN' && !e.repeat) book(el('book').hidden)
-  if (e.code === 'Escape') book(false)
+  if (e.code === 'Escape') { book(false); el('tuner').hidden = el('crane').hidden = true }
+  if (!el('tuner').hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) dial(mhz + (e.code === 'ArrowLeft' ? -0.1 : 0.1))
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => { keys.clear(); endStick() })
@@ -89,14 +91,15 @@ function say(text: string, seconds = 4) { el('say').textContent = text; el('say'
 // ---------- Gespräche ----------
 let lines: readonly Line[] = [], after: null | (() => void) = null
 const talking = () => lines.length > 0
-const paused = () => talking() || !el('book').hidden || !el('end').hidden
+const SHEETS = ['book', 'end', 'tuner', 'crane']
+const paused = () => talking() || SHEETS.some((id) => !el(id).hidden)
 function speak(what: readonly Line[], then: null | (() => void) = null) {
   lines = what; after = then; sayTimer = 0; el('say').classList.remove('on'); endStick(); keys.clear(); showLine()
 }
 function showLine() {
   el('dialog').hidden = !talking(); document.body.classList.toggle('talk', talking())
   if (!talking()) return
-  const [who, text] = lines[0], radio = who === 'jonas' || who === 'tobi'
+  const [who, text] = lines[0], radio = who === 'jonas' || who === 'tobi' || who === 'fremd'
   const face = el('face') as HTMLImageElement
   face.hidden = radio; el('waves').hidden = !radio
   if (!radio) face.src = `pixel-test/kopf_${who}.webp`
@@ -115,12 +118,19 @@ function action(): { label: string; hot: boolean; run: () => void } {
   const near = (x: number, y: number, r: number) => Math.hypot(s.x - x, (s.y - y) * 1.2) < r
   const there = !!s.target
   if (!there) for (const f of FOLK) if (f.place === story.place && near(f.x, f.y, 105)) return { label: 'Reden', hot: true, run: f.who === 'mama' ? mama : brodersen }
+  for (const t of TAPES) if (!story[t.flag] && t.place === story.place && t.drueben === there && near(t.x, t.y, 62)) return { label: 'Anhören', hot: true, run: () => listen(t) }
+  if (story.contact) for (const p of PARTS) if (!story[p.flag] && p.place === story.place && p.drueben === there && near(p.x, p.y, 66)) return { label: 'Nehmen', hot: true, run: () => gain(p.flag, p.text, 6) }
   if (story.place === 'hafen') {
+    if (near(LEVER[0], LEVER[1], 76) && !story.bridge) return { label: 'Kran', hot: true, run: openCrane }
     if (near(SHED[0], SHED[1], 72) && (there ? !story.shed : !story.lamp)) return { label: 'Tür', hot: true, run: shed }
     if (!story.coil && s.y < PIER_Y && s.y > 286) return { label: 'Umsehen', hot: true, run: boat }
   }
   if (story.place === 'deich' && !story.tobi && atStation(s.x, s.y)) return { label: there ? 'Rufen' : 'Umsehen', hot: true, run: station }
   const clear = s.signal >= 0.8
+  if (!clear) for (const q of SIGHTS) if (q.place === story.place && near(q.x, q.y, q.r)) return { label: 'Ansehen', hot: q.flag ? !there && !story[q.flag] && story.mama : false, run: () => {
+    if (q.flag && !there && !story[q.flag]) return gain(q.flag, q.hier, 8)
+    say(there ? q.drueben : q.hier, 7)
+  } }
   return { label: 'Funken', hot: clear && (read(save).ebbe || there || (story.coil && !story.contact)), run: radio }
 }
 function act() {
@@ -145,18 +155,84 @@ function shed() {
 }
 function boat() {
   story.sawBoat = true
-  if (!s.target) return say(story.visits ? 'Der blaue Kutter schwimmt zu weit draußen. Im Drüben liegt der Hafen trocken …' : 'Der blaue Kutter schaukelt im Wasser. Da kommt Mia nicht hin.', 6)
-  if (!story.key) { story.locked = true; store(); return say('Mia klettert über den Schlick an Bord. Das Steuerhaus ist abgeschlossen. Auf einem Schild steht: Hafenmeister.', 8) }
+  if (!s.target) return say(story.bridge ? 'Bei dem Seegang rutscht die Laufbrücke hin und her. Viel zu gefährlich. Drüben liegt der Kutter still.' : story.visits ? 'Der blaue Kutter schwimmt zu weit draußen. Im Drüben liegt der Hafen trocken …' : 'Der blaue Kutter schaukelt im Wasser. Da kommt Mia nicht hin.', 6)
+  if (!story.bridge) { story.gap = true; store(); return say('Der Schlick vor dem Kutter ist bodenlos. Ohne Brücke geht es nicht. An der Bordwand steht mit Kreide: „Stegende, 98,2“.', 9) }
+  if (!story.key) { story.locked = true; store(); return say('Mia balanciert über die Laufbrücke an Bord. Das Steuerhaus ist abgeschlossen. Auf einem Schild steht: Hafenmeister.', 8) }
   blackout(() => gain('coil', 'Der Schlüssel passt! Im Steuerhaus findet Mia eine Funkspule. Das Signal reicht jetzt viel weiter.', 8), 0.9)
 }
 function station() {
   if (!s.target) return say('Eine schwere Kette. Drinnen brennt Licht, aber niemand antwortet. Jonas ist auf der anderen Seite.', 7)
-  speak(TALK.ending, () => { story.tobi = true; store(); audio.fx.found(); el('end').hidden = false })
+  if (!story.batt || !story.cable) {
+    story.panel = true; store()
+    const miss = [story.batt ? '' : 'eine Batterie', story.cable ? '' : 'ein Stück Kabel'].filter(Boolean).join(' und ')
+    return say(`Eine alte Rufanlage, völlig tot. Es fehlt noch ${miss}. Vielleicht liegt so etwas hier im Strandgut.`, 8)
+  }
+  speak(TALK.ending, () => {
+    story.tobi = true; store(); audio.fx.found()
+    put('endFacts', `Spielzeit: ${Math.max(1, Math.round(story.sec / 60))} Minuten. Funkspuren: ${tapes(story)} von 6.`)
+    el('end').hidden = false
+  })
 }
+function listen(t: (typeof TAPES)[number]) {
+  speak(t.text.map((x) => ['jonas', x] as const), () => {
+    gain(t.flag, `Funkspur „${t.title}“ gefunden. ${tapes({ ...story, [t.flag]: true })} von 6.`, 4)
+    if (tapes(story) === 6 && !story.secret) speak(SECRET, () => gain('secret', 'Alle Funkspuren gefunden. Wer funkt da aus dem Jahr 1957?', 7))
+  })
+}
+
+// ---------- Kran ----------
+let crane = craneStart()
+function openCrane() {
+  if (s.target) return say('Der Kran ist festgerostet. Hier bewegt sich nichts mehr. Hier nicht …', 6)
+  if (!story.gap) return say('Der alte Hafenkran. Die Hebel gehen noch, aber Mia weiß nicht, wozu sie ihn brauchen könnte.', 6)
+  crane = craneStart(); el('crane').hidden = false; drawCrane('Das Getriebe ist verschlissen: Der Kran dreht nur zwei Rasten vor oder drei zurück.')
+}
+function drawCrane(text: string) {
+  el('slots').replaceChildren(...Array.from({ length: CRANE.slots }, (_, i) => {
+    const d = document.createElement('div'), top = document.createElement('b'), low = document.createElement('span')
+    top.textContent = i === crane.at ? (crane.holds ? '▼ Brücke' : '▼ Haken') : ''
+    low.textContent = crane.done && i === CRANE.drop ? 'Kutter mit Brücke' : i === CRANE.drop ? 'Kutter' : i === CRANE.load && !crane.holds && !crane.done ? 'Laufbrücke' : ''
+    d.className = i === crane.at ? 'here' : ''; d.dataset.n = `${i + 1}`; d.append(top, low); return d
+  }))
+  put('craneText', text)
+  ;(el('fwd') as HTMLButtonElement).disabled = !canTurn(crane, CRANE.fwd); (el('back') as HTMLButtonElement).disabled = !canTurn(crane, -CRANE.back)
+}
+const turn = (by: number) => { if (canTurn(crane, by)) { crane.at += by; audio.fx.door(); drawCrane(crane.holds ? 'Die Laufbrücke schwingt am Haken.' : 'Der Haken schaukelt im Wind.') } }
+tap('fwd', () => turn(CRANE.fwd)); tap('back', () => turn(-CRANE.back))
+tap('hook', () => {
+  const got = hook(crane); audio.fx.lamp()
+  if (got === 'abgesetzt') { el('crane').hidden = true; audio.fx.door(); return gain('bridge', 'Die Laufbrücke liegt am Kutter! Und irgendwo, ganz leise, schlägt ein zweites Mal Holz auf Holz.', 8) }
+  drawCrane(got === 'gefasst' ? 'Der Haken fasst die Laufbrücke. Jetzt ab zum Kutter!' : got === 'leer' ? 'Hier hängt nichts am Haken.' : 'Hier abgesetzt würde die Brücke ins Wasser fallen.')
+})
+tap('craneClose', () => { el('crane').hidden = true })
+
+// ---------- Frequenz einstellen ----------
+let mhz = 89
+function dial(v: number) {
+  mhz = Math.round(Math.max(88, Math.min(108, v)) * 10) / 10
+  ;(el('knobHz') as HTMLInputElement).value = `${mhz}`; put('hz', `${mhz.toFixed(1).replace('.', ',')} MHz`)
+  put('tuneTip', 'Dreh, bis die Stimme klar wird. Oder such nach der richtigen Zahl.')
+}
+function tuning(t: number) {
+  const c = closeness(mhz, TUNE[story.place].mhz)
+  put('heard', garble(c, t)); el('clear').style.width = `${Math.round(c * 100)}%`
+  return c
+}
+el('knobHz').addEventListener('input', () => dial(Number((el('knobHz') as HTMLInputElement).value)))
+tap('hzDown', () => dial(mhz - 0.1)); tap('hzUp', () => dial(mhz + 0.1)); tap('tunerClose', () => { el('tuner').hidden = true })
+tap('send', () => {
+  const { mhz: right, flag } = TUNE[story.place]
+  if (Math.abs(mhz - right) > 0.05) { audio.fx.lamp(); return put('tuneTip', closeness(mhz, right) > 0.5 ? 'Ganz nah! Noch ein kleines Stück.' : 'Nur Rauschen.') }
+  el('tuner').hidden = true; story[flag] = true; store(); audio.fx.found(); transmit()
+})
 tap('endBtn', () => { el('end').hidden = true })
 /** Funken: An den Funkorten kippt bei Ebbe die Welt – und an derselben Stelle zurück. */
 function radio() {
   if (s.signal < 0.8) return say(story.place === 'deich' ? 'Nur Rauschen. Beim alten Ruderboot links am Weg ist es klarer.' : story.place === 'hafen' ? (story.visits ? 'Zu leise. Am Ende des Stegs ist es klarer.' : 'Nur Rauschen. Vielleicht ist das Signal am Deich besser.') : 'Nur Rauschen. Am Deichtor ist es klarer.')
+  if (story[TUNE[story.place].flag]) return transmit()
+  dial(mhz); endStick(); el('tuner').hidden = false
+}
+function transmit() {
   if (story.place === 'hafen' && story.coil && !story.contact) return speak(TALK.jonasClear, () => { story.contact = true; store(); say('Das Deichtor im Dorf ist jetzt offen.', 5) })
   if (!s.target && !read(save).ebbe) return say('„… warte … das Wasser … bei Ebbe …“')
   s.target = s.target ? 0 : 1; audio.fx.cross()
@@ -195,15 +271,18 @@ function haunt(dt: number) {
 }
 
 // ---------- Notizbuch ----------
+let tip = 0
+tap('tip', () => { put('tipText', hints(story).slice(0, ++tip).join(' ')); put('tip', tip > 1 ? 'Das war der letzte Tipp' : 'Noch ein Tipp'); tip = Math.min(tip, 2) })
 function book(open: boolean) {
-  if (open && (talking() || !el('end').hidden)) return
-  el('book').hidden = !open; sure = 0; put('again', 'Neu beginnen'); endStick(); keys.clear()
+  if (open && paused()) return
+  el('book').hidden = !open; sure = 0; tip = 0; put('tipText', ''); put('tip', 'Tipp zeigen'); put('again', 'Neu beginnen'); endStick(); keys.clear()
   if (!open) return
   const fill = (id: string, list: [string, string][]) => el(id).replaceChildren(...list.map(([a, b]) => {
     const li = document.createElement('li'), t = document.createElement('b'); t.textContent = a; li.append(t, b); return li
   }))
   fill('items', items(story)); fill('notes', notes(story).length ? notes(story) : [['Noch leer', 'Sprich mit den Leuten im Dorf.']])
-  put('bookGoal', goal(story, !!s.target)); put('sound', audio.isOn() ? 'Ton: an' : 'Ton: aus')
+  fill('tapes', TAPES.map((t, i) => story[t.flag] ? [t.title, t.text.join(' ')] : [`Aufnahme ${i + 1}`, 'Noch nicht gefunden.']))
+  put('tapeCount', `Funkspuren ${tapes(story)} von 6`); put('bookGoal', goal(story)); put('sound', audio.isOn() ? 'Ton: an' : 'Ton: aus')
 }
 /** Durchs Deichtor ins Vorland und zurück. */
 function throughGate(out: boolean) {
@@ -243,6 +322,13 @@ function restore() {
       if (story.coil) story.locked = story.asked = story.shed = story.lamp = story.key = true
       if (story.visits || d.story.visits) story.mama = true
     }
+    if (!('gap' in d.story)) { // Spielstand aus der Fassung vor dem Ausbau
+      if (d.story.visits) story.zettel = story.fDorf = true
+      if (story.locked || story.coil) story.gap = story.bridge = story.fSteg = true
+      if (story.contact) story.fBoot = true
+      if (story.tobi) story.panel = story.batt = story.cable = true
+    }
+    story.sec = Number(d.story.sec) || 0
     story.visits = Number(d.story.visits) || 0
     enter(d.story.place); s.x = d.x; s.y = d.y
     s.target = s.there = d.drueben ? 1 : 0
@@ -368,7 +454,8 @@ function step(dt: number) {
   s.t += dt
   if (fade.dir > 0 && (fade.v += dt / 0.32) >= 1) { fade.v = 1; fade.dir = -1; fade.then?.(); fade.then = null }
   else if (fade.dir < 0) { if (fade.hold > 0) fade.hold -= dt; else if ((fade.v -= dt / 0.4) <= 0) fade.v = fade.dir = 0 }
-  if (!paused()) advance(save, dt)
+  if (!paused()) { advance(save, dt); if (!story.tobi) story.sec += dt }
+  const tuned = el('tuner').hidden ? -1 : tuning(s.t)
   const tide = read(save)
   move(dt); if (!paused()) haunt(dt)
   if (pending && s.there > 0.98 && !fade.dir) { const p = pending; pending = null; speak(p) }
@@ -441,6 +528,24 @@ function step(dt: number) {
     g.globalAlpha = 0.92; g.fillStyle = '#07080f'; g.fillRect(443, 517, 17, 118)
     if (!story.lamp) { g.globalCompositeOperation = 'lighter'; puff(WARM, 452, 575, 30, 44, here * 0.5); g.globalCompositeOperation = 'source-over' }
   }
+  if (story.place === 'hafen' && story.bridge) { // Laufbrücke zwischen Steg und Kutter
+    const [ax, ay] = PLANK.from, [bx, by] = PLANK.to, n = 9, sway = here * Math.sin(s.t * 1.3) * 1.5
+    for (let i = 0; i < n; i++) {
+      const f = i / (n - 1), x = Math.round(ax + (bx - ax) * f), y = Math.round(ay + (by - ay) * f + Math.sin(f * Math.PI) * 4 + sway * f)
+      g.globalAlpha = 1; g.fillStyle = there > 0.5 ? '#3f4652' : '#5b4634'; g.fillRect(x - 5, y, 9, 12)
+      g.fillStyle = there > 0.5 ? '#6a7584' : '#8d6c4c'; g.fillRect(x - 5, y, 8, 3)
+    }
+  }
+  // Funkeln: Aufnahmen und Fundstücke.
+  const glint = (x: number, y: number, col: string, im: HTMLCanvasElement) => {
+    const a = Math.max(0, Math.sin(s.t * 2.1 + x)) ** 3, on = s.target ? there : here
+    if (on < 0.5) return
+    g.globalAlpha = 1; g.fillStyle = '#10131c'; g.fillRect(x - 7, y - 7, 14, 9); g.fillStyle = '#59606e'; g.fillRect(x - 6, y - 6, 12, 2)
+    g.globalCompositeOperation = 'lighter'; puff(im, x, y - 4, 24, 20, a * 0.8); g.globalCompositeOperation = 'source-over'
+    if (a > 0.3) { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x - 1, y - 13, 2, 10); g.fillRect(x - 5, y - 9, 10, 2) }
+  }
+  for (const t of TAPES) if (!story[t.flag] && t.place === story.place && t.drueben === !!s.target) glint(t.x, t.y, '#ffd591', WARM)
+  if (story.contact) for (const p of PARTS) if (!story[p.flag] && p.place === story.place && p.drueben === !!s.target) glint(p.x, p.y, '#cfe6ff', COLD)
   // Alles, was steht oder geht, von hinten nach vorn.
   const cast: { y: number; draw: () => void }[] = [{ y: s.y, draw: () => drawMia(there) }]
   for (const f of FOLK) if (f.place === story.place && here > 0.01) cast.push({ y: f.y, draw: () => {
@@ -518,7 +623,7 @@ function step(dt: number) {
   if (sayTimer > 0 && (sayTimer -= dt) <= 0) el('say').classList.remove('on')
   hud(tide)
   const speed = Math.hypot(s.vx, s.vy * 1.5)
-  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: s.signal, speed, reeds: hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && story.place !== 'deich', quiet: talking() })
+  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: tuned >= 0 ? 0.1 + tuned * 0.9 : s.signal, speed, reeds: hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && story.place !== 'deich', quiet: talking() })
 }
 const shown: Record<string, string> = {}
 const put = (id: string, v: string) => { if (shown[id] !== v) el(id).textContent = shown[id] = v }
@@ -528,7 +633,7 @@ function hud(tide: ReturnType<typeof read>) {
   const ready = s.signal >= 0.8
   const now = action()
   el('talk').classList.toggle('ready', now.hot)
-  put('talk', now.label); put('goal', goal(story, !!s.target)); put('lamp', s.light ? 'Licht aus' : 'Licht an')
+  put('talk', now.label); put('goal', goal(story)); put('lamp', s.light ? 'Licht aus' : 'Licht an')
   el('lamp').classList.toggle('off', !s.light)
   el('lure').hidden = !canLure(); if (canLure()) put('lure', lure ? `${Math.ceil(lure.left)} s` : 'Öllampe')
   put('note', ready ? (s.target || tide.ebbe || (story.coil && !story.contact) ? 'Signal klar' : 'Stimme, noch zu schwach') : s.signal > 0.45 ? 'Da ist etwas …' : 'Rauschen')
@@ -549,7 +654,7 @@ Promise.all(LAYERS.map((n) => new Promise<void>((ok, bad) => {
   const known = restore()
   if (!known) enter('dorf')
   addEventListener('resize', () => { resize(); snapCam = true }); resize(); step(0)
-  Object.assign(window, { pixelTest: { s, save, story, fade, step, act, stick, ghosts: () => ghosts, lure: () => lure, paused, next, talking, inside: () => inside(place, s.x, s.y) } })
+  Object.assign(window, { pixelTest: { warp: (to: PlaceId, d: number) => { enter(to); s.target = s.there = d; save.world = (d ? 'drueben' : 'deichhaven') as Save['world']; ghosts = spawn(); snapCam = true }, dial, crane: () => crane, s, save, story, fade, step, act, stick, ghosts: () => ghosts, lure: () => lure, paused, next, talking, inside: () => inside(place, s.x, s.y) } })
   say(known ? 'Weiter geht es.' : 'Deichhaven, Herbst 1987. Seit der Sturmnacht ist Mias Bruder verschwunden.', known ? 3 : 6)
   requestAnimationFrame(frame)
 }).catch(() => say('Ein Bild konnte nicht geladen werden. Bitte neu laden.', 60))

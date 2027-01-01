@@ -30,12 +30,24 @@ await go('ArrowRight', 'pixelTest.s.x > 545'); await put(560, 715); await page.w
 await press(); await page.waitForTimeout(400); await shot('02-mama'); await talkAll(); check('Mama', await fact('mama'), await text('goal'))
 // 2. Hafen vor dem ersten Übergang
 await go('ArrowRight', "pixelTest.story.place === 'hafen' && !pixelTest.fade.dir"); await put(474, 690); await page.waitForTimeout(200); await press(); check('Schuppen klemmt', !(await fact('shed')) && !(await fact('lamp')))
+const tune = async (v) => { await page.evaluate(`pixelTest.dial(${v})`); await page.waitForTimeout(150) }
+const tunerOpen = () => page.isVisible('#tuner')
 // 3. Deichtor
-await go('ArrowLeft', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); await put(906, 640); await tide(0.6); await go('ArrowUp', 'pixelTest.s.y < 436'); await press(); check('Bei Flut kein Übergang', !(await at()).drueben)
+await go('ArrowLeft', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); await put(1174, 715); await page.waitForTimeout(250); check('Telefonzelle', (await label()) === 'Ansehen'); await press(); check('Zettel', await fact('zettel'), await text('goal'))
+await put(906, 640); await tide(0.6); await go('ArrowUp', 'pixelTest.s.y < 436'); await press(); check('Funkgerät offen', await tunerOpen())
+await tune(91); const far = await text('heard'); await page.click('#send'); check('Falsche Frequenz', (await tunerOpen()) && !(await fact('fDorf')), far); await tune(93.6); await shot('15-funkgeraet')
+await tune(94.5); check('Stimme klar lesbar', (await text('heard')).includes('hörst du mich'), await text('heard')); await page.click('#send'); await blur(); check('Frequenz gefunden', await fact('fDorf')); await page.waitForTimeout(300); check('Bei Flut kein Übergang', !(await at()).drueben)
 await page.click('#tide'); await blur(); await press(); await settle(); await page.waitForTimeout(400); await shot('03-jonas'); check('Jonas meldet sich', await page.evaluate('pixelTest.talking()')); await talkAll()
 // 4. Kutter verschlossen
-await go('ArrowDown', 'pixelTest.s.y > 740'); await go('ArrowRight', "pixelTest.story.place === 'hafen' && !pixelTest.fade.dir"); await put(848, 320); await page.waitForTimeout(200); await press(); check('Steuerhaus zu', await fact('locked'), await text('goal')); await page.waitForTimeout(900); await shot('04-kutter-zu')
-const home = async () => { await put(848, 250); await page.waitForTimeout(300); await tide((await at()).drueben ? 0.95 : 0.9); check('Funkort Stegende', (await label()) === 'Funken'); await press(); await settle(); await page.waitForTimeout(200) }
+await go('ArrowDown', 'pixelTest.s.y > 740'); await go('ArrowRight', "pixelTest.story.place === 'hafen' && !pixelTest.fade.dir"); await put(848, 320); await page.waitForTimeout(200); await press(); check('Ohne Brücke kein Weg', (await fact('gap')) && !(await fact('locked')), await text('say')); await put(150, 700); await page.waitForTimeout(250); await press(); check('Kran drüben festgerostet', !(await page.isVisible('#crane')))
+const home = async () => { await put(848, 250); await page.waitForTimeout(300); await tide((await at()).drueben ? 0.95 : 0.9); check('Funkort Stegende', (await label()) === 'Funken'); await press(); if (await tunerOpen()) { await tune(98.2); await page.click('#send'); await blur() } await settle(); await page.waitForTimeout(200) }
+// 4b. Kran: kürzeste Lösung suchen und über die echten Knöpfe spielen
+await home(); await put(150, 700); await page.waitForTimeout(250); check('Kran bedienbar', (await label()) === 'Kran'); await press(); await page.waitForTimeout(150); await shot('16-kran')
+const path = (from, to) => { const q = [[from, []]], seen = new Set([from]); while (q.length) { const [a, m] = q.shift(); if (a === to) return m; for (const [d, n] of [[2, '#fwd'], [-3, '#back']]) { const b = a + d; if (b >= 0 && b < 7 && !seen.has(b)) { seen.add(b); q.push([b, [...m, n]]) } } } return null }
+const dead = []; for (let a = 0; a < 7; a++) for (const b of [5, 3]) if (!path(a, b)) dead.push([a, b]); check('Kran: keine Sackgasse', dead.length === 0, JSON.stringify(dead))
+const way = [...path(0, 5), '#hook', ...path(5, 3), '#hook']; for (const b of way) await page.click(b); await blur(); check('Laufbrücke liegt', await fact('bridge'), `${way.length} Züge`)
+await put(848, 320); await page.waitForTimeout(900); await shot('17-bruecke')
+await home(); await put(848, 320); await page.waitForTimeout(200); await press(); check('Steuerhaus zu', await fact('locked'), await text('goal')); await page.waitForTimeout(900); await shot('04-kutter-zu')
 // 5. Brodersen, Schuppen, Lampe, Schlüssel
 await home(); await put(1200, 715); await page.waitForTimeout(700); await press(); await shot('05-brodersen'); await talkAll(); check('Brodersen bittet um die Lampe', await fact('asked'), await text('goal'))
 await home(); await put(474, 690); await page.waitForTimeout(700); await press(); check('Schuppen im Drüben offen', await fact('shed'), await text('goal'))
@@ -50,7 +62,7 @@ await page.click('#bookBtn'); await page.waitForTimeout(300); await shot('07-buc
 await tide(0.2179); await page.waitForTimeout(4200); check('Flut holt Mia zurück', !(await at()).drueben)
 await put(200, 745); await go('ArrowLeft', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); await put(906, 640); await go('ArrowUp', "pixelTest.story.place === 'deich' && !pixelTest.fade.dir"); await page.waitForTimeout(700); check('Deichvorland', (await at()).ort === 'deich')
 await put(1450, 560); await page.waitForTimeout(200); await press(); check('Tor hier verschlossen', !(await fact('tobi')))
-await put(205, 560); await tide(0.9); await page.waitForTimeout(700); await shot('08-ruderboot'); await press(); await settle(); await page.waitForTimeout(500); check('Schatten erklärt', await page.evaluate('pixelTest.talking()')); await talkAll()
+await put(205, 560); await tide(0.9); await page.waitForTimeout(700); await shot('08-ruderboot'); await press(); await tune(103.7); await page.click('#send'); await blur(); await settle(); await page.waitForTimeout(500); check('Schatten erklärt', await page.evaluate('pixelTest.talking()')); await talkAll()
 await tide(0.95); await put(1000, 900); await page.waitForTimeout(900); await shot('09-schatten')
 // 8. Regeln des Schleichens
 const sim = (js) => page.evaluate(`(() => { const T = pixelTest, s = T.s; ${js} })()`)
@@ -70,9 +82,18 @@ const sneak = await sim(`let wins = 0, times = []; for (let r = 0; r < 12; r++) 
 check('Schleichweg ist schaffbar', sneak.wins >= 9, JSON.stringify(sneak))
 await sim(`Object.assign(s, { x: 836, y: 820, vx: 0, vy: 0, light: false })`); await page.waitForTimeout(300); await page.click('#lure'); await blur()
 const lured = await sim(`for (let i = 0; i < 200; i++) { T.save.vars.tide = 0.95; T.step(0.04) } return T.ghosts().map((q) => q.mode)`); check('Köder lockt', lured.includes('licht'), lured.join()); await page.waitForTimeout(600); await shot('11-koeder')
-// 9. Ende des Kapitels
+// 9. Teile, Tor und Ende des Kapitels
+await put(1450, 560); await page.waitForTimeout(150); await press(); check('Rufanlage tot', (await fact('panel')) && !(await fact('tobi')), await text('say'))
+await put(772, 560); await page.waitForTimeout(150); check('Batterie greifbar', (await label()) === 'Nehmen'); await press(); await put(1545, 880); await page.waitForTimeout(150); await press(); check('Batterie und Kabel', (await fact('batt')) && (await fact('cable')), await text('goal'))
 await put(1450, 560); await page.waitForTimeout(150); await press(); await page.waitForTimeout(300); check('Gespräch am Tor', await page.evaluate('pixelTest.talking()')); await shot('12-stationstor'); await talkAll(); check('Kapitelende', (await fact('tobi')) && await page.isVisible('#end'), await text('goal')); await shot('13-ende'); await page.click('#endBtn'); await blur()
 await tide(0.2179); await page.waitForTimeout(4200)
+// 10. Alle sechs Funkspuren einsammeln
+for (const [ort, drueben, x, y] of [['dorf', 0, 96, 806], ['dorf', 1, 1540, 742], ['hafen', 0, 1572, 704], ['hafen', 1, 796, 902], ['deich', 0, 548, 884], ['deich', 1, 128, 872]]) {
+  await page.evaluate(`pixelTest.warp('${ort}', ${drueben})`); await tide(0.95); await put(x, y); await page.waitForTimeout(200)
+  check(`Funkspur ${ort}${drueben ? ' drüben' : ''}`, (await label()) === 'Anhören' && (await page.evaluate('pixelTest.inside()'))); await press(); await talkAll()
+}
+await page.waitForTimeout(200); await talkAll(); check('Geheimnis', await fact('secret')); await page.click('#bookBtn'); await page.click('#tip'); await page.click('#tip'); await shot('18-tipp'); await page.click('#close'); await blur()
+await page.evaluate("pixelTest.warp('deich', 0)")
 // Steuerung und Dauerfahrt
 await page.evaluate("Object.assign(pixelTest.s, { light: true })"); await put(836, 870); await go('ArrowDown', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); await put(500, 745)
 await page.mouse.move(150, 250); await page.mouse.down(); await page.mouse.move(210, 252, { steps: 4 }); await page.waitForTimeout(1200); await page.mouse.up(); check('Touch-Stick', (await at()).x > 580)
@@ -85,7 +106,7 @@ check('Dauerfahrt', wild.bad === 0 && wild.trips > 0, JSON.stringify(wild))
 await page.click('#bookBtn'); await page.click('#again'); await page.click('#again'); await page.waitForTimeout(1200); check('Neu beginnen', !(await fact('coil')) && !(await fact('mama')) && (await at()).ort === 'dorf')
 // Alter Spielstand ohne Gespräche
 await page.addInitScript(() => localStorage.setItem('funkstille-pixel-v1', JSON.stringify({ story: { place: 'dorf', visits: 2, sawBoat: true, coil: true, contact: true, tobi: true }, x: 500, y: 760, drueben: false, time: 800, tide: 0.5 })))
-await page.reload(); await page.waitForFunction('window.pixelTest'); check('Alter Spielstand wird übernommen', (await fact('key')) && (await fact('contact')) && !(await fact('tobi')), await text('goal'))
+await page.reload(); await page.waitForFunction('window.pixelTest'); check('Alter Spielstand wird übernommen', (await fact('key')) && (await fact('contact')) && (await fact('bridge')) && (await fact('fSteg')) && !(await fact('tobi')), await text('goal'))
 await page.setViewportSize({ width: 390, height: 844 }); await put(560, 715); await page.waitForTimeout(1200); await blur(); await press(); await shot('14-hochformat')
 console.log('Fehler:', errors.length ? errors : 'keine')
 await browser.close(); await server.close()

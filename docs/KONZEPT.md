@@ -6,7 +6,7 @@ Alle Orte, Figuren und Ereignisse sind erfunden. Nichts stammt aus bestehenden S
 ## 1. In einem Satz
 Herbst 1987, Deichhaven an der Nordsee: Mia hört ihren verschwundenen Bruder Jonas im Funkgerät und sucht ihn mit ihren Freunden in einer zweiten Version des Dorfes, in der das Meer nie zurückkam.
 
-- **Umfang:** 5 Kapitel, 13 Orte, Ziel 3 bis 5 Stunden
+- **Umfang:** 5 Kapitel, 13 Orte, Ziel etwa 2 Stunden
 - **Zielgruppe:** Familien, ab etwa 10 Jahren. Unheimlich, aber ohne Gewalt und Blut
 - **Gerät:** Browser, zuerst Handy im Querformat
 
@@ -73,6 +73,12 @@ Orte: Dorfstraße, Hafen, Deichvorland.
 6. **Jonas antwortet.** Vom Stegende hört sie ihn klar: Er ist in der Horchstation. Das Deichtor lässt sich jetzt öffnen. (Antwort gebaut)
 7. **Im Deichvorland.** Erste Schatten. Mia lernt: Lampe aus, hinter Buhnen und Schilf warten, mit der Öllampe weglocken. Am Weg liegt Jonas’ Fahrrad. *Lernt: schleichen, ablenken.*
 8. **Der Zaun.** Das Stationstor ist verriegelt, der Riegel zu hoch. Jonas: „Komm nicht allein.“ Aus dem Funk meldet sich Tobi, der alles mitgehört hat. **Ende Kapitel 1.** (gebaut)
+
+**Ausbau nach dem ersten Test (gebaut):**
+- Frequenzen: Deichtor 94,5 (Zettel in der Telefonzelle), Stegende 98,2 (Kreide am Kutter), Ruderboot 103,7 (Jonas).
+- Der Schlick vor dem Kutter ist zu weich: Der Kran in der normalen Welt legt eine Laufbrücke. Er dreht nur zwei Rasten vor oder drei zurück.
+- Die Rufanlage am Stationstor braucht Batterie und Kabel aus dem Vorland im Drüben.
+- Sechs freiwillige Funkspuren. Alle zusammen verraten für später: Jemand funkt aus Deichhaven im Herbst 1957.
 
 ### Kapitel 2 – Die Freunde
 Orte neu: Marktplatz, Krähenholz, Schrottplatz.

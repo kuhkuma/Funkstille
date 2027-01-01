@@ -94,6 +94,9 @@ export const FOLK = [
   { who: 'mama' as const, place: 'dorf' as PlaceId, x: 606, y: 676, h: 138 },
   { who: 'brodersen' as const, place: 'hafen' as PlaceId, x: 1236, y: 674, h: 138 },
 ]
+/** Bedienhebel des Krans und Lage der Laufbrücke. */
+export const LEVER: P = [150, 676]
+export const PLANK = { from: [792, 300] as P, to: [716, 284] as P }
 export const SHED: P = [474, 668]
 /** Mitten im Schilf: von Schatten nicht zu sehen. */
 export const inReed = (place: Place, x: number, y: number) => y > 645 && y < 788 && place.reeds.some((q) => x > q.x + 48 && x < q.x + q.w - 48)

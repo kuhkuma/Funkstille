@@ -45,6 +45,16 @@
       .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
       .row button { min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 2px solid #2b2418; background: transparent; touch-action: manipulation; }
       .row .main { background: #2b2418; color: #efe3c8; }
+      #tipText:empty { display: none; } #tipText { background: rgba(122, 61, 18, .12); border-radius: 6px; padding: 8px 12px; margin-top: 10px; }
+      .gear .page { background: #161d33; color: #f4ead2; width: min(600px, 100%); } .gear .row button { border-color: #ffb347; } .gear .main { background: #ffb347; color: #1a1408; } .gear button:disabled { opacity: .35; }
+      #hz { font: 700 34px ui-monospace, monospace; color: #ffb347; text-align: center; }
+      #heard { min-height: 1.5em; text-align: center; font-size: 17px; overflow-wrap: anywhere; }
+      .meter { height: 10px; background: #2a3554; border-radius: 5px; overflow: hidden; margin: 8px 0; } #clear { height: 100%; width: 0; background: #ffb347; }
+      .tune { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 12px; align-items: center; } .tune button { height: 48px; border-radius: 6px; border: 2px solid #ffb347; background: transparent; font-size: 20px; }
+      #knobHz { width: 100%; height: 44px; accent-color: #ffb347; touch-action: pan-x; }
+      #slots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px 0; }
+      #slots div { display: flex; flex-direction: column; justify-content: space-between; min-height: 84px; background: #26365c; border-bottom: 6px solid #5b4634; border-radius: 4px; padding: 5px 3px 2px; font-size: 13px; text-align: center; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
+      #slots div::after { content: attr(data-n); opacity: .6; } #slots b { color: #ffb347; min-height: 2.3em; } #slots .here { background: #37507f; }
       #end .page { background: #101831; color: #f4ead2; text-align: center; width: min(480px, 100%); padding: 28px 24px; } #end .row { justify-content: center; } #end .main { background: #ffb347; color: #1a1408; border-color: #ffb347; }
       #say { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(360px, 42vw); background: rgba(11, 16, 32, .88); border: 2px solid rgba(160, 180, 220, .28); border-radius: 6px; padding: 9px 14px; font-weight: 500; font-size: 15px; text-align: center; opacity: 0; transition: opacity .35s; pointer-events: none; }
       #say.on { opacity: 1; }
@@ -71,14 +81,25 @@
     <div class="sheet" id="book" hidden>
       <div class="page">
         <h1>Mias Buch</h1>
-        <div id="bookGoal"></div>
+        <div id="bookGoal"></div><div id="tipText"></div>
+        <div class="row"><button id="tip">Tipp zeigen</button></div>
         <h2>Dabei</h2><ul id="items"></ul>
         <h2>Herausgefunden</h2><ul id="notes"></ul>
+        <h2 id="tapeCount">Funkspuren</h2><ul id="tapes"></ul>
         <div class="row"><button class="main" id="close">Zurück</button><button id="sound">Ton: an</button><button id="again">Neu beginnen</button></div>
       </div>
     </div>
+    <div class="sheet gear" id="tuner" hidden>
+      <div class="page"><h1>Jonas’ Funkgerät</h1><div id="hz">89,0 MHz</div><div class="meter"><div id="clear"></div></div><div id="heard"></div>
+        <div class="tune"><button id="hzDown" aria-label="0,1 tiefer">−</button><input id="knobHz" type="range" min="88" max="108" step="0.1" value="89" aria-label="Frequenz" /><button id="hzUp" aria-label="0,1 höher">+</button></div>
+        <div id="tuneTip" role="status"></div><div class="row"><button class="main" id="send">Senden</button><button id="tunerClose">Zurück</button></div></div>
+    </div>
+    <div class="sheet gear" id="crane" hidden>
+      <div class="page"><h1>Der Hafenkran</h1><div id="craneText" role="status"></div><div id="slots"></div>
+        <div class="row"><button id="back">◀ 3 zurück</button><button id="fwd">2 vor ▶</button><button class="main" id="hook">Haken senken</button><button id="craneClose">Zurück</button></div></div>
+    </div>
     <div class="sheet" id="end" hidden>
-      <div class="page"><h1>Ende von Kapitel 1</h1><div>Mia weiß jetzt, wo Jonas ist. Und sie ist nicht mehr allein.</div><div class="row"><button class="main" id="endBtn">Weiter erkunden</button></div></div>
+      <div class="page"><h1>Ende von Kapitel 1</h1><div>Mia weiß jetzt, wo Jonas ist. Und sie ist nicht mehr allein.</div><div id="endFacts" style="margin-top: 10px; color: #ffd591"></div><div class="row"><button class="main" id="endBtn">Weiter erkunden</button></div></div>
     </div>
     <script type="module" src="/src/pixel/main.ts"></script>
   </body>
