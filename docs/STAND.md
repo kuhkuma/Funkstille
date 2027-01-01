@@ -3,7 +3,7 @@
 - **Kategorie:** Spiel (Browser, Mystery-Abenteuer)
 - **Kurzbeschreibung:** Küstendorf an der Nordsee, 1987. Mia sucht ihren verschwundenen Bruder Jonas per Funk und wechselt bei Ebbe ins Drüben.
 - **Letzte Aktualisierung:** 1. Januar 2027
-- **Entwicklungsversion:** Pixel-Fassung mit drei Orten im Zweig `claude/festive-heisenberg-i8djdw`
+- **Entwicklungsversion:** Pixel-Fassung mit sechs Orten im Zweig `claude/festive-heisenberg-i8djdw`
 - **Veröffentlichte Version:** Pixel-Fassung, Kapitel 1 (seit 1. Januar 2027)
 - **Produktions-URL:** https://kuhkuma.github.io/Funkstille/ (Pixel-Fassung), `/3d.html` (3D-Spiel)
 - **Test-URL:** privates Claude-Artefakt „Funkstille – Pixel-Test“
@@ -15,6 +15,7 @@ Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalte
 ## Pixel-Fassung
 - Seite `pixel.html`, Code in `src/pixel/` (Orte in `scene.ts`), Gezeiten aus dem Hauptspiel (`src/systems/tide.ts`).
 - Quellbilder in `assets/pixel-test/`, Aufbereitung mit `python3 scripts/pixel-assets.py` (Ergebnis in `public/pixel-test/`).
+- **Kapitel 2 im Aufbau:** Marktplatz (links der Dorfstraße), Krähenholz mit Baumhaus (südlich der Dorfstraße) und Schrottplatz (südlich des Hafens) sind in beiden Welten befahrbar, mit Dingen zum Ansehen. Noch ohne Aufgaben. Tobis Bilder liegen in `assets/pixel-test/`, er ist noch nicht im Spiel.
 - **Kapitel 1 ist komplett spielbar.** Drei Orte (Dorfstraße, Hafen, Deichvorland), jeweils auch im Drüben.
 - Mia fährt frei (Touch-Stick, Pfeiltasten, WASD). Große Taste oder Leertaste: Aktion. F Licht, Q Öllampe, N Buch.
 - Gespräche mit Mama, Brodersen, Jonas und Tobi (`story.ts`), Notizbuch mit Gegenständen und Hinweisen, Zielanzeige.
@@ -25,7 +26,7 @@ Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalte
 - Geräusche komplett im Browser erzeugt (`audio.ts`), abschaltbar im Buch. Keine Musik.
 - Automatisches Speichern; ältere Spielstände werden übernommen.
 
-Letzte Änderungen: Kapitel 1 ausgebaut (erster Test durch Björn: rund 10 Minuten, Ziel etwa 20).
+Letzte Änderungen: drei neue Orte für Kapitel 2 mit Übergängen nach oben und unten, Hindernissen mitten im Weg (Pumpe, Schrottinseln) und eigenen Drüben-Bildern.
 
 Bekannte Einschränkungen:
 - Auf einem echten Handy noch nicht gemessen; Klang nur technisch geprüft, nicht angehört.
@@ -35,7 +36,7 @@ Bekannte Einschränkungen:
 
 Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (spielt das Rätsel komplett durch, Bilder in `docs/screens/pixel-*.jpg`). Letzter Lauf: bestanden.
 
-Nächste Schritte: Bilder für Kapitel 2 (siehe `docs/BILDER.md`), dann Figurenwechsel, Fähigkeiten und die drei neuen Orte bauen.
+Nächste Schritte: Bilder von Karla und Ole, dann Figurenwechsel am Baumhaus, Fähigkeiten und die Aufgaben von Kapitel 2.
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.

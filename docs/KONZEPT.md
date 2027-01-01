@@ -47,9 +47,9 @@ Herbst 1987, Deichhaven an der Nordsee: Mia hört ihren verschwundenen Bruder Jo
 | 1 | Dorfstraße | 1 | fertig |
 | 2 | Hafen | 1 | fertig |
 | 3 | Deichvorland | 1 | fertig |
-| 4 | Marktplatz | 2 | offen |
-| 5 | Krähenholz mit Baumhaus | 2 | offen |
-| 6 | Schrottplatz | 2 | offen |
+| 4 | Marktplatz | 2 | fertig |
+| 5 | Krähenholz mit Baumhaus | 2 | fertig |
+| 6 | Schrottplatz | 2 | fertig |
 | 7 | Deichschule | 3 | offen |
 | 8 | Watt mit Pfahlkreis | 3 | offen |
 | 9 | Wrack | 3 | offen |
@@ -58,7 +58,7 @@ Herbst 1987, Deichhaven an der Nordsee: Mia hört ihren verschwundenen Bruder Jo
 | 12 | Stationsräume | 5 | offen |
 | 13 | Bunker | 5 | offen |
 
-Jeder Ort braucht zwei deckungsgleiche Bilder (hier und drüben): 26 insgesamt, 6 sind fertig, 20 offen.
+Jeder Ort braucht zwei deckungsgleiche Bilder (hier und drüben): 26 insgesamt, 12 sind fertig, 14 offen.
 
 ## 5. Kapitel
 

@@ -214,22 +214,22 @@ function dial(v: number) {
   put('tuneTip', 'Dreh, bis die Stimme klar wird. Oder such nach der richtigen Zahl.')
 }
 function tuning(t: number) {
-  const c = closeness(mhz, TUNE[story.place].mhz)
+  const c = closeness(mhz, tune().mhz)
   put('heard', garble(c, t)); el('clear').style.width = `${Math.round(c * 100)}%`
   return c
 }
 el('knobHz').addEventListener('input', () => dial(Number((el('knobHz') as HTMLInputElement).value)))
 tap('hzDown', () => dial(mhz - 0.1)); tap('hzUp', () => dial(mhz + 0.1)); tap('tunerClose', () => { el('tuner').hidden = true })
 tap('send', () => {
-  const { mhz: right, flag } = TUNE[story.place]
+  const { mhz: right, flag } = tune()
   if (Math.abs(mhz - right) > 0.05) { audio.fx.lamp(); return put('tuneTip', closeness(mhz, right) > 0.5 ? 'Ganz nah! Noch ein kleines Stück.' : 'Nur Rauschen.') }
   el('tuner').hidden = true; story[flag] = true; store(); audio.fx.found(); transmit()
 })
 tap('endBtn', () => { el('end').hidden = true })
 /** Funken: An den Funkorten kippt bei Ebbe die Welt – und an derselben Stelle zurück. */
 function radio() {
-  if (s.signal < 0.8) return say(story.place === 'deich' ? 'Nur Rauschen. Beim alten Ruderboot links am Weg ist es klarer.' : story.place === 'hafen' ? (story.visits ? 'Zu leise. Am Ende des Stegs ist es klarer.' : 'Nur Rauschen. Vielleicht ist das Signal am Deich besser.') : 'Nur Rauschen. Am Deichtor ist es klarer.')
-  if (story[TUNE[story.place].flag]) return transmit()
+  if (s.signal < 0.8) return say(place.silent ? 'Nur Rauschen. Hier kommt nichts an.' : story.place === 'deich' ? 'Nur Rauschen. Beim alten Ruderboot links am Weg ist es klarer.' : story.place === 'hafen' ? (story.visits ? 'Zu leise. Am Ende des Stegs ist es klarer.' : 'Nur Rauschen. Vielleicht ist das Signal am Deich besser.') : 'Nur Rauschen. Am Deichtor ist es klarer.')
+  if (story[tune().flag]) return transmit()
   dial(mhz); endStick(); el('tuner').hidden = false
 }
 function transmit() {
@@ -293,6 +293,15 @@ function throughGate(out: boolean) {
   })
 }
 /** Wechsel in den Nachbarort über den Bildrand, auf gleicher Höhe der Straße. */
+const tune = () => TUNE[story.place] ?? TUNE.dorf!
+/** Wechsel über einen Weg nach oben oder unten. */
+function walkTo(d: NonNullable<(typeof place)['doors']>[number]) {
+  blackout(() => {
+    enter(d.to); ghosts = spawn(); lure = null
+    Object.assign(s, { x: d.at[0], y: d.at[1], vx: 0, vy: d.look === 1 ? 90 : -90, look: d.look })
+    snapCam = true; store(); say(s.target ? `${place.name} im Drüben` : place.name, 2.5)
+  })
+}
 function travel(to: PlaceId, from: 'left' | 'right') {
   blackout(() => {
     enter(to)
@@ -395,7 +404,9 @@ function move(dt: number) {
     if (story.contact) throughGate(true)
     else if (s.edge <= 0 && s.signal > 0.8) { s.edge = 8; if (sayTimer <= 0) say('Das Deichtor ist verschlossen.', 3) }
   }
-  const cx = Math.max(66, Math.min(W - 66, s.x)), cy = Math.min(926, s.y)
+  const door = fade.dir ? undefined : place.doors?.find(({ zone: z }) => s.x > z[0] && s.x < z[2] && s.y > z[1] && s.y < z[3])
+  if (door) walkTo(door)
+  const cx = Math.max(66, Math.min(W - 66, s.x)), cy = door ? s.y : Math.min(926, s.y)
   if (cx !== s.x || cy !== s.y) {
     const to = s.x < cx ? place.left : s.x > cx ? place.right : undefined
     s.x = cx; s.y = cy
@@ -461,7 +472,7 @@ function step(dt: number) {
   if (pending && s.there > 0.98 && !fade.dir) { const p = pending; pending = null; speak(p) }
   const d = Math.hypot(s.x - place.signal[0], (s.y - place.signal[1]) * 1.1)
   // Im Hafen ist vor dem ersten Übergang kaum etwas zu hören.
-  s.signal = Math.max(0, 1 - d / 430) * (story.place === 'hafen' && !story.visits ? 0.35 : story.place === 'deich' && !story.contact ? 0 : 1)
+  s.signal = Math.max(0, 1 - d / 430) * (place.silent ? 0 : story.place === 'hafen' && !story.visits ? 0.35 : story.place === 'deich' && !story.contact ? 0 : 1)
   s.there += Math.sign(s.target - s.there) * Math.min(Math.abs(s.target - s.there), dt / 1.8)
   if (s.target && !tide.ebbe && !fade.dir && !paused()) { s.target = 0; lure = null; audio.fx.cross(); save.world = 'deichhaven' as Save['world']; store(); say('Die Flut kommt. Das Drüben lässt Mia los.', 5) }
   const there = ease(s.there), here = 1 - there
@@ -574,11 +585,11 @@ function step(dt: number) {
     puff(WARM, x, y - 12, 95, 95, a * 0.9); puff(WARM, x, y, 170, 50, a * 0.5); g.globalCompositeOperation = 'source-over'
   } }) }
   const walkers = [{ x: s.x, y: s.y }, ...(story.place === 'deich' && there > 0.01 ? ghosts : []), ...(lure ? [lure] : [])]
-  const reeds = place.reeds.map((q, i) => ({ ...q, i })).filter(({ x, w, base }) => walkers.some((p) => p.y < base && p.x > x - 90 && p.x < x + w + 90))
-  for (const { x, base, i } of reeds) cast.push({ y: base, draw: () => {
+  const reeds = place.reeds.map((q, i) => ({ ...q, top: q.top ?? 590, i })).filter(({ x, w, base }) => walkers.some((p) => p.y < base && p.x > x - 90 && p.x < x + w + 90))
+  for (const { x, base, top, i } of reeds) cast.push({ y: base, draw: () => {
     g.imageSmoothingEnabled = zoom < 1.5
-    if (here > 0) { g.globalAlpha = 1; g.drawImage(pic(`schilf${i}_hier`), x, 590) }
-    if (there > 0) { g.globalAlpha = there; g.drawImage(pic(`schilf${i}_drueben`), x, 590) }
+    if (here > 0) { g.globalAlpha = 1; g.drawImage(pic(`schilf${i}_hier`), x, top) }
+    if (there > 0) { g.globalAlpha = there; g.drawImage(pic(`schilf${i}_drueben`), x, top) }
     g.imageSmoothingEnabled = true
   } })
   cast.sort((a, b) => a.y - b.y).forEach((c) => c.draw())
@@ -623,7 +634,7 @@ function step(dt: number) {
   if (sayTimer > 0 && (sayTimer -= dt) <= 0) el('say').classList.remove('on')
   hud(tide)
   const speed = Math.hypot(s.vx, s.vy * 1.5)
-  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: tuned >= 0 ? 0.1 + tuned * 0.9 : s.signal, speed, reeds: hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && story.place !== 'deich', quiet: talking() })
+  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: tuned >= 0 ? 0.1 + tuned * 0.9 : s.signal, speed, reeds: hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && ['dorf', 'hafen', 'markt'].includes(story.place), quiet: talking() })
 }
 const shown: Record<string, string> = {}
 const put = (id: string, v: string) => { if (shown[id] !== v) el(id).textContent = shown[id] = v }

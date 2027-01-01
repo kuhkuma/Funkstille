@@ -3,7 +3,7 @@ import type { PlaceId } from './scene'
 import type { Flag, Line } from './story'
 
 /** Frequenz je Funkort. Die Zahl steht jeweils irgendwo in der Welt. */
-export const TUNE: Record<PlaceId, { mhz: number; flag: Flag }> = {
+export const TUNE: Partial<Record<PlaceId, { mhz: number; flag: Flag }>> = {
   dorf: { mhz: 94.5, flag: 'fDorf' }, hafen: { mhz: 98.2, flag: 'fSteg' }, deich: { mhz: 103.7, flag: 'fBoot' },
 }
 export const closeness = (mhz: number, target: number) => Math.max(0, 1 - Math.abs(mhz - target) / 2.6)
@@ -53,5 +53,19 @@ export const SIGHTS: { place: PlaceId; x: number; y: number; r: number; hier: st
   { place: 'dorf', x: 1450, y: 700, r: 80, hier: 'Frau Lührs’ Kombi. Auf dem Rücksitz liegen Bücherkisten und ein Regenschirm.', drueben: 'Der Kombi steht offen. Der Schlüssel steckt, der Tacho zeigt null Kilometer.' },
   { place: 'dorf', x: 290, y: 690, r: 60, hier: 'Der windschiefe Baum. Jonas und Mia haben hier ihre Namen eingeritzt.', drueben: 'Der Baum ist kahl. Im Stamm steht nur ein einziger Name: Jonas.' },
   { place: 'hafen', x: 1318, y: 688, r: 56, hier: 'Hafenkneipe „Zum Priel“. Drinnen lacht jemand. Es riecht nach Bratkartoffeln.', drueben: 'Durch die blinde Scheibe sieht Mia gedeckte Tische. Die Wanduhr steht auf zehn nach drei.' },
+  { place: 'markt', x: 290, y: 612, r: 80, hier: 'Der Buchladen von Frau Lührs. Im Schaufenster liegt ein Bildband über die Sturmflut von 1957.', drueben: 'Das Schaufenster ist leer und blind. Nur ein einziges Buch liegt noch da, aufgeschlagen.' },
+  { place: 'markt', x: 600, y: 612, r: 60, hier: 'Die Bäckerei. Es duftet nach Franzbrötchen.', drueben: 'Die Bäckerei ist dunkel. Es riecht nach kaltem Rauch.' },
+  { place: 'markt', x: 828, y: 772, r: 62, hier: 'Die alte Dorfpumpe. Das Wasser schmeckt nach Eisen.', drueben: 'Mia drückt den Schwengel. Es kommt nur Sand.' },
+  { place: 'markt', x: 1127, y: 612, r: 70, hier: 'Die Kirche. Die Turmuhr geht seit Jahren fünf Minuten vor.', drueben: 'Die Turmuhr steht. Zehn nach drei.' },
+  { place: 'markt', x: 1355, y: 612, r: 50, hier: 'Am Anschlagbrett hängt ein neuer Zettel: „Vermisst: Jonas, 16 Jahre.“ Mama hat ihn aufgehängt.', drueben: 'Am Brett hängen lauter leere Zettel. Nur auf einem steht etwas: „Vermisst“. Das Foto darunter fehlt.' },
+  { place: 'markt', x: 1515, y: 612, r: 56, hier: 'Der Bus in die Stadt fährt zweimal am Tag. Der nächste erst morgen früh.', drueben: 'Im Wartehäuschen hängt ein Fahrplan. Jede Abfahrt: zehn nach drei.' },
+  { place: 'wald', x: 612, y: 548, r: 90, hier: 'Das Baumhaus im Krähenholz. Jonas hat es gebaut, als er so alt war wie Mia. Oben brennt noch die Laterne.', drueben: 'Die Laterne am Baumhaus ist aus. Oben knarrt etwas. Oder ist es nur der Wind?' },
+  { place: 'wald', x: 1330, y: 612, r: 90, hier: 'Die Feuerstelle. Drei Baumstümpfe für Tobi, Karla und Ole. Mia sitzt immer auf dem Boden.', drueben: 'Die Asche ist noch warm. Hier war jemand.' },
+  { place: 'wald', x: 190, y: 628, r: 80, hier: 'Der Fahrradständer aus Ästen. Platz für fünf Räder.', drueben: 'Der Fahrradständer ist leer. Im Staub davor: eine einzelne, ganz frische Reifenspur.' },
+  { place: 'schrott', x: 400, y: 218, r: 110, hier: 'Ein ausgemusterter Linienbus. Auf dem Zielschild steht nichts mehr.', drueben: 'Im Bus sitzt niemand. Aber alle Fenster sind von innen beschlagen.' },
+  { place: 'schrott', x: 1500, y: 228, r: 80, hier: 'Der Schuppen vom alten Hinnerk. Drinnen läuft ein Radio.', drueben: 'Im Schuppen läuft auch hier ein Radio. Nur Rauschen.' },
+  { place: 'schrott', x: 1250, y: 420, r: 90, hier: 'Ein Stapel kaputter Fernseher. Tobi holt sich hier immer Ersatzteile.', drueben: 'Einer der Fernseher flimmert. Ganz ohne Strom.' },
+  { place: 'schrott', x: 380, y: 772, r: 90, hier: 'Drei alte Kühlschränke, rostig wie ein Kutter im Winter.', drueben: 'Die Kühlschränke summen. Alle drei.' },
+  { place: 'schrott', x: 1040, y: 774, r: 70, hier: 'Alte Dachantennen. Genau so etwas könnte Tobi gebrauchen.', drueben: 'Die Antennen zeigen alle in dieselbe Richtung: hinaus aufs Watt.' },
   { place: 'hafen', x: 610, y: 686, r: 56, hier: 'Taue, Fässer, Bojen. Die Möwe schaut, als hätte Mia etwas zu essen dabei.', drueben: 'Die Netze sind starr wie Draht. Keine Möwe weit und breit.' },
 ]

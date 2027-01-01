@@ -94,6 +94,19 @@ for (const [ort, drueben, x, y] of [['dorf', 0, 96, 806], ['dorf', 1, 1540, 742]
 }
 await page.waitForTimeout(200); await talkAll(); check('Geheimnis', await fact('secret')); await page.click('#bookBtn'); await page.click('#tip'); await page.click('#tip'); await shot('18-tipp'); await page.click('#close'); await blur()
 await page.evaluate("pixelTest.warp('deich', 0)")
+// 11. Kapitel 2: die neuen Orte sind erreichbar und führen zurück
+const hop = async (name, key, to) => { await go(key, `pixelTest.story.place === '${to}' && !pixelTest.fade.dir`); await page.waitForTimeout(500); check(name, (await at()).ort === to && (await page.evaluate('pixelTest.inside()')), JSON.stringify(await at())) }
+await page.evaluate("pixelTest.warp('dorf', 0)"); await put(300, 745); await hop('Dorf → Marktplatz', 'ArrowLeft', 'markt'); await put(828, 700); await page.waitForTimeout(900); await shot('19-markt')
+await put(1500, 745); await hop('Marktplatz → Dorf', 'ArrowRight', 'dorf')
+await put(826, 880); await hop('Dorf → Krähenholz', 'ArrowDown', 'wald'); await put(640, 580); await page.waitForTimeout(900); await shot('20-wald'); check('Baumhaus ansehen', (await label()) === 'Ansehen')
+await put(905, 120); await hop('Krähenholz → Dorf', 'ArrowUp', 'dorf')
+await page.evaluate("pixelTest.warp('hafen', 0)"); await put(793, 880); await hop('Hafen → Schrottplatz', 'ArrowDown', 'schrott'); await put(450, 290); await page.waitForTimeout(900); await shot('21-schrott-hinter'); await put(1240, 440); await page.waitForTimeout(900); await shot('22-schrott-vor')
+await put(835, 120); await hop('Schrottplatz → Hafen', 'ArrowUp', 'hafen')
+await page.evaluate("pixelTest.warp('schrott', 1)"); await put(450, 292); await page.waitForTimeout(900); await shot('23-schrott-drueben')
+await page.evaluate("pixelTest.warp('markt', 1)"); await put(828, 700); await page.waitForTimeout(900); await shot('24-markt-drueben')
+await page.evaluate("pixelTest.warp('wald', 1)"); await put(1500, 742); await page.waitForTimeout(900); await shot('25-wald-drueben')
+await page.evaluate("pixelTest.warp('schrott', 1)"); await page.keyboard.press('Space'); await page.waitForTimeout(200); check('Kein Funk auf dem Schrottplatz', !(await tunerOpen()), await text('say'))
+await page.evaluate("pixelTest.warp('deich', 0)")
 // Steuerung und Dauerfahrt
 await page.evaluate("Object.assign(pixelTest.s, { light: true })"); await put(836, 870); await go('ArrowDown', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); await put(500, 745)
 await page.mouse.move(150, 250); await page.mouse.down(); await page.mouse.move(210, 252, { steps: 4 }); await page.waitForTimeout(1200); await page.mouse.up(); check('Touch-Stick', (await at()).x > 580)

@@ -50,7 +50,7 @@ def foreground(img, c, dead):
     if dead:  # Im Drüben ähneln sich Sand und Gras: feste Umrisse plus dunkle Zweige
         sure[:c['cut'][0], :c['cut'][1]] = 0
         lum = img @ np.array([.3, .59, .11])
-        twig = (maybe > 0) & (lum < 62) & (lum < cv2.GaussianBlur(lum, (0, 0), 12) - 14)
+        twig = (maybe > 0) & (lum < c.get('dark', 62)) & (lum < cv2.GaussianBlur(lum, (0, 0), 12) - 14)
         twig[:c['twig_top']] = False
         twig[:, c['gap'][0]:c['gap'][1]] = False
         twig = twig.astype(np.uint8)
@@ -197,3 +197,78 @@ rows = np.flatnonzero((ghost[..., 3] > 160).sum(1) > 4)
 frames = [shrink(ghost[rows[0]:rows[-1] + 1, round(step * i):round(step * (i + 1))], 440) for i in range(4)]
 save(tone(np.concatenate([f[:, :min(x.shape[1] for x in frames)] for f in frames], 1), (.5, .58, .72)), 'schatten', 90)
 print('Schatten: Feldbreite', min(x.shape[1] for x in frames), 'Höhe 440')
+
+# ---------- Kapitel 2: Marktplatz, Krähenholz, Schrottplatz ----------
+def provisional(img):
+    """Vorläufiges Drüben, solange das gemalte Bild fehlt: entsättigt, kalt, Lichter aus."""
+    f = img.astype(float)
+    grey = f @ np.array([.3, .59, .11])
+    out = (f * .25 + grey[..., None] * .75) * np.array([.60, .70, .90]) + 8
+    warm = (f[..., 0] > f[..., 2] + 55) & (grey > 135)
+    out[warm] *= .42
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+def prop_mask(img, box, sure, road=False):
+    """Maske für etwas Hohes mitten im Bild (Pumpe, Schrottinsel), hinter dem Figuren verschwinden."""
+    x0, y0, x1, y1 = box
+    m = np.full((H, W), cv2.GC_BGD, np.uint8)
+    m[y0:y1, x0:x1] = cv2.GC_PR_FGD
+    for p in sure: poly(m, p, cv2.GC_FGD)
+    cv2.grabCut(img[..., ::-1].copy(), m, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK)
+    a = ((m == cv2.GC_FGD) | (m == cv2.GC_PR_FGD)).astype(np.uint8)
+    if road:  # bläuliches Pflaster gehört nicht dazu
+        keep = np.zeros((H, W), np.uint8)
+        for p in sure: poly(keep, p, 1)
+        q = img.astype(int)
+        a[(keep == 0) & (q[..., 2] > q[..., 0] + 14) & (q.sum(2) > 150)] = 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(a)
+    for i in range(1, n):
+        if st[i, 4] < 80: a[lab == i] = 0
+    return a * 255
+
+rect = lambda x0, y0, x1, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+NEW = {
+    'markt': dict(
+        sure=[
+            [(0, 792), (40, 786), (45, 722), (110, 722), (112, 786), (250, 792), (300, 900), (300, 941), (0, 941)],
+            [(300, 941), (300, 885), (345, 855), (600, 865), (690, 868), (716, 872), (716, 941)],
+            [(924, 941), (924, 874), (980, 864), (1440, 870), (1440, 941)],
+            [(1390, 941), (1470, 862), (1672, 862), (1672, 941)],
+        ],
+        maybe=[
+            [(0, 772), (36, 706), (118, 706), (122, 776), (255, 776), (270, 762), (360, 762), (450, 798), (530, 798), (620, 836), (724, 856), (724, 941), (0, 941)],
+            [(916, 941), (916, 862), (970, 842), (1010, 803), (1110, 803), (1150, 836), (1300, 826), (1450, 852), (1480, 846), (1672, 846), (1672, 941)],
+        ],
+        props=[((750, 572, 906, 758), [[(816, 592), (842, 592), (846, 722), (894, 726), (897, 748), (761, 748), (763, 726), (811, 722)]])],
+    ),
+    'wald': dict(
+        sure=[[(0, 800), (230, 822), (400, 852), (640, 892), (900, 906), (1100, 882), (1280, 852), (1400, 802), (1500, 762), (1672, 742), (1672, 941), (0, 941)]],
+        maybe=[[(0, 718), (100, 712), (260, 758), (420, 783), (520, 828), (700, 833), (820, 868), (960, 868), (1040, 818), (1200, 798), (1270, 778), (1370, 768), (1440, 698), (1560, 678), (1672, 678), (1672, 941), (0, 941)]],
+        props=[],
+        dead=dict(cut=(0, 0), twig_top=690, gap=(0, 0), dark=100),
+    ),
+    'schrott': dict(
+        sure=[[(0, 852), (100, 846), (800, 862), (1672, 852), (1672, 941), (0, 941)]],
+        maybe=[[(0, 758), (130, 788), (800, 800), (840, 842), (880, 800), (1560, 788), (1672, 758), (1672, 941), (0, 941)]],
+        props=[
+            ((162, 212, 712, 406), [rect(182, 312, 694, 394)]),
+            ((948, 202, 1492, 406), [rect(968, 318, 1474, 394)]),
+            ((122, 552, 698, 754), [rect(142, 636, 680, 742)]),
+            ((926, 538, 1558, 758), [rect(946, 636, 1538, 746)]),
+        ],
+    ),
+}
+for place, c in NEW.items():
+    img = scene(place)
+    painted = (SRC / f'{place}_drueben.png').exists()
+    other = scene(f'{place}_drueben') if painted else provisional(img)
+    fg = foreground(img, c, False)
+    # Wo drüben kahle Zweige statt Büschen stehen, braucht das Drüben eine eigene Maske.
+    fg_there = foreground(other, {**c, **c['dead']}, True) if painted and 'dead' in c else fg
+    for world, im in (('hier', img), ('drueben', other)):
+        save(im, f'{place}_{world}')
+        save(np.dstack([im, fg if world == 'hier' else fg_there])[620:], f'{place}_vorn_{world}')
+        for i, (box, sure) in enumerate(c['props']):
+            x0, y0, x1, y1 = box
+            save(np.dstack([im, prop_mask(img if place == 'markt' or not painted else im, box, sure, place == 'markt')])[y0:y1, x0:x1], f'{place}_schilf{i}_{world}')
+    print(place, 'Drüben gemalt' if painted else 'Drüben vorläufig')
