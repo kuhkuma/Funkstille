@@ -1,4 +1,6 @@
-# Funkstille – Plan
+# Funkstille – Plan (3D-Spiel)
+
+> Für die Pixel-Fassung gilt `docs/KONZEPT.md`.
 
 80er-Mystery-Abenteuer im Browser. Eigene Welt: Deichhaven, Sommer 1987.
 Technik: Three.js + Vite + TypeScript, keine Engine, statisch deploybar (GitHub Pages).

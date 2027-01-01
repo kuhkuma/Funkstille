@@ -21,7 +21,7 @@ Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalte
 - Erstes Rätsel: Die Funkspule liegt auf dem blauen Kutter, der nur im Drüben trocken liegt. Danach reicht das Signal bis ans Stegende, dort meldet sich Jonas aus der Horchstation.
 - Zielanzeige, automatisches Speichern im Browser, „Neu“ mit Rückfrage.
 
-Letzte Änderungen: Hafen, Ortswechsel, Rätsel, Zielanzeige und Spielstand.
+Letzte Änderungen: Spielkonzept für fünf Kapitel; davor Hafen, Ortswechsel, Rätsel, Zielanzeige und Spielstand.
 
 Bekannte Einschränkungen:
 - Kein Ton.
@@ -31,7 +31,7 @@ Bekannte Einschränkungen:
 
 Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (spielt das Rätsel komplett durch, Bilder in `docs/screens/pixel-*.jpg`). Letzter Lauf: bestanden.
 
-Nächste Schritte: Horchstation als dritter Ort, Freunde Tobi, Karla und Ole, erste Schatten zum Ausweichen.
+Nächste Schritte: Kapitel 1 fertigstellen (siehe `docs/KONZEPT.md`, Bild-Prompts in `docs/BILDER.md`): Deichvorland, Bewohner und Gespräche, Gegenstände und Notizbuch, Schatten, Geräusche.
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.
