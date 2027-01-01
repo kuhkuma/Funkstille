@@ -3,7 +3,7 @@
 - **Kategorie:** Spiel (Browser, Mystery-Abenteuer)
 - **Kurzbeschreibung:** Küstendorf an der Nordsee, 1987. Mia sucht ihren verschwundenen Bruder Jonas per Funk und wechselt bei Ebbe ins Drüben.
 - **Letzte Aktualisierung:** 1. Januar 2027
-- **Entwicklungsversion:** Pixel-Testszene im Zweig `claude/festive-heisenberg-i8djdw`
+- **Entwicklungsversion:** Pixel-Fassung mit zwei Orten im Zweig `claude/festive-heisenberg-i8djdw`
 - **Veröffentlichte Version:** 3D-Spiel im Zweig `main`
 - **Produktions-URL:** GitHub Pages, hier nicht geprüft
 - **Test-URL:** privates Claude-Artefakt „Funkstille – Pixel-Test“
@@ -12,21 +12,26 @@
 ## Richtung
 Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalten Schauplätzen. US-Vorstadt und Seitenansicht werden nicht weiterverfolgt.
 
-## Pixel-Test (neu)
-- Seite `pixel.html`, Code in `src/pixel/`, Gezeiten aus dem Hauptspiel (`src/systems/tide.ts`).
-- Quellbilder in `assets/pixel-test/`, Aufbereitung mit `python3 scripts/pixel-assets.py` (Ergebnis in `public/pixel-test/`, rund 1,4 MB).
-- Mia fährt frei über Straße und Wege (Touch-Stick, Pfeiltasten, WASD), Ansicht seitlich, von vorn und von hinten.
-- Dächer, Hecken, Mauern und Laterne verdecken sie richtig.
-- Am Deichtor wird das Signal klar; bei Ebbe wechselt „Funken“ ins Drüben und zurück. Kommt die Flut, kehrt Mia von selbst zurück.
-- Tippen auf die Gezeitenanzeige wartet bis zur Ebbe. Das Watt läuft sichtbar voll.
-- Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (Bilder `docs/screens/pixel-*.jpg`).
+## Pixel-Fassung
+- Seite `pixel.html`, Code in `src/pixel/` (Orte in `scene.ts`), Gezeiten aus dem Hauptspiel (`src/systems/tide.ts`).
+- Quellbilder in `assets/pixel-test/`, Aufbereitung mit `python3 scripts/pixel-assets.py` (Ergebnis in `public/pixel-test/`).
+- Zwei Orte: Dorfstraße und Hafen, Wechsel über den Bildrand, jeweils auch im Drüben.
+- Mia fährt frei über Straße, Wege und Steg (Touch-Stick, Pfeiltasten, WASD). Dächer, Hecken und Laternen verdecken sie.
+- Bei Ebbe wechselt „Funken“ am Deichtor ins Drüben und zurück. Kommt die Flut, kehrt Mia von selbst zurück.
+- Erstes Rätsel: Die Funkspule liegt auf dem blauen Kutter, der nur im Drüben trocken liegt. Danach reicht das Signal bis ans Stegende, dort meldet sich Jonas aus der Horchstation.
+- Zielanzeige, automatisches Speichern im Browser, „Neu“ mit Rückfrage.
+
+Letzte Änderungen: Hafen, Ortswechsel, Rätsel, Zielanzeige und Spielstand.
 
 Bekannte Einschränkungen:
-- Nur eine Szene, keine Nachbarorte, kein Ton, kein Speichern.
+- Kein Ton.
 - Auf einem echten Handy noch nicht gemessen.
-- Fahrfläche, Fenster und Masken sind für dieses Bild von Hand gesetzt.
+- Fahrflächen, Lichter und Masken sind je Bild von Hand gesetzt.
+- Der Weg aufs Schiff ist nur als Abblende mit Text gelöst.
 
-Nächste Schritte: Handytest, zweiter Schauplatz (Hafen) mit Übergang, danach Story und Rätsel aus dem 3D-Spiel übernehmen.
+Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (spielt das Rätsel komplett durch, Bilder in `docs/screens/pixel-*.jpg`). Letzter Lauf: bestanden.
+
+Nächste Schritte: Horchstation als dritter Ort, Freunde Tobi, Karla und Ole, erste Schatten zum Ausweichen.
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.

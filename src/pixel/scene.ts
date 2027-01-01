@@ -1,32 +1,86 @@
-// Ortsdaten der gemalten Dorfstraße. Alle Angaben in Bildpunkten des Bildes (1672 × 941).
+// Ortsdaten der gemalten Schauplätze. Alle Angaben in Bildpunkten des Bildes (1672 × 941).
+import { GLITTER } from './glitter'
 export type P = readonly [number, number]
+export type PlaceId = 'dorf' | 'hafen'
 export const W = 1672
 export const H = 941
 
-/** Fläche, auf der die Räder aufsetzen dürfen: Straße, Weg zum Deich, Weg nach Süden. */
-export const WALK: P[] = [
-  [-20, 668], [852, 668], [888, 655], [892, 560], [893, 428], [920, 428], [942, 520], [985, 640], [1018, 661],
-  [1086, 661], [1112, 673], [1262, 673], [1290, 690], [1640, 690], [1700, 684], [1700, 838], [925, 838], [880, 856],
-  [876, 960], [776, 960], [772, 856], [738, 838], [-20, 838],
-]
-export const GATE: P = [906, 430]
-export const LAMP: P = [1102, 476]
-export const LAMP_BASE = 671
-/** Fenster: Mitte und Lichtradius. */
-export const WINDOWS: [number, number, number][] = [
-  [115, 408, 46], [49, 520, 46], [153, 515, 32], [533, 422, 50], [395, 522, 52], [532, 515, 34], [689, 522, 52],
-  [1181, 414, 46], [1262, 512, 38], [1581, 504, 52], [1660, 504, 40], [247, 890, 40], [1628, 868, 50], [1360, 106, 20], [1454, 156, 26], [1518, 156, 22],
-]
-export const CHIMNEYS: P[] = [[80, 244], [609, 247], [1109, 247], [1638, 230]]
+export interface Place {
+  name: string
+  /** Fläche, auf der die Räder aufsetzen dürfen. */
+  walk: P[]
+  /** Nachbarorte am linken und rechten Bildrand. */
+  left?: PlaceId
+  right?: PlaceId
+  /** Quelle des Funksignals. */
+  signal: P
+  /** Laternenkopf, Höhe des Lichtscheins auf der Straße, Fußpunkt. */
+  lamps: { head: P; base: number }[]
+  /** Fenster und andere warme Lichter: Mitte und Lichtradius. */
+  lights: readonly (readonly [number, number, number])[]
+  chimneys: P[]
+  /** Oben am Weg ist Mia kleiner: Höhe unten, Höhe oben, kleinste Größe. */
+  depth: [number, number, number]
+  flood: boolean
+  glitter: readonly P[]
+}
+
+export const PLACES: Record<PlaceId, Place> = {
+  dorf: {
+    name: 'Dorfstraße',
+    walk: [
+      [-20, 668], [852, 668], [888, 655], [892, 560], [893, 428], [920, 428], [942, 520], [985, 640], [1018, 661],
+      [1086, 661], [1112, 673], [1262, 673], [1290, 690], [1640, 690], [1700, 684], [1700, 838], [925, 838], [880, 856],
+      [876, 960], [776, 960], [772, 856], [738, 838], [-20, 838],
+    ],
+    right: 'hafen',
+    signal: [906, 430],
+    lamps: [{ head: [1102, 476], base: 671 }],
+    lights: [
+      [115, 408, 46], [49, 520, 46], [153, 515, 32], [533, 422, 50], [395, 522, 52], [532, 515, 34], [689, 522, 52], [1181, 414, 46],
+      [1262, 512, 38], [1581, 504, 52], [1660, 504, 40], [247, 890, 40], [1628, 868, 50], [1360, 106, 20], [1454, 156, 26], [1518, 156, 22],
+    ],
+    chimneys: [[80, 244], [609, 247], [1109, 247], [1638, 230]],
+    depth: [663, 428, 0.74],
+    flood: true,
+    glitter: [],
+  },
+  hafen: {
+    name: 'Hafen',
+    walk: [
+      [-20, 664], [752, 664], [796, 648], [806, 540], [814, 462], [836, 238], [862, 238], [882, 462], [890, 540], [904, 648], [940, 664],
+      [1700, 664], [1700, 836], [900, 836], [842, 858], [838, 960], [748, 960], [744, 858], [690, 836], [-20, 836],
+    ],
+    left: 'dorf',
+    signal: [848, 240],
+    lamps: [{ head: [297, 478], base: 674 }, { head: [1092, 480], base: 674 }],
+    lights: [
+      [22, 506, 46], [358, 537, 42], [473, 537, 34], [596, 537, 42], [1041, 543, 34], [1167, 546, 56], [1310, 540, 34], [1444, 546, 56],
+      [1222, 418, 42], [1393, 418, 42], [184, 900, 34], [1533, 900, 34], [532, 229, 40], [1322, 232, 34], [617, 103, 30], [1142, 97, 30], [1111, 180, 30],
+    ],
+    chimneys: [[1446, 266]],
+    depth: [664, 240, 0.64],
+    flood: false,
+    glitter: GLITTER,
+  },
+}
+/** Der blaue Kutter: wo es glimmt und ab welcher Höhe auf dem Steg Mia ihn erreicht. */
+export const BOAT: P = [548, 226]
+export const PIER_Y = 345
+/** Leuchtfeuer auf der Mole. */
+export const BEACONS = [{ at: [390, 76] as P, red: false }, { at: [1514, 64] as P, red: true }]
 
 /** Liegt der Punkt in der Fahrfläche? */
-export function inside(x: number, y: number) {
+export function inside(place: Place, x: number, y: number) {
+  const w = place.walk
   let hit = false
-  for (let i = 0, j = WALK.length - 1; i < WALK.length; j = i++) {
-    const [xi, yi] = WALK[i], [xj, yj] = WALK[j]
+  for (let i = 0, j = w.length - 1; i < w.length; j = i++) {
+    const [xi, yi] = w[i], [xj, yj] = w[j]
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit
   }
   return hit
 }
-/** Weiter hinten am Deich ist Mia etwas kleiner. */
-export const sizeAt = (y: number) => 0.74 + 0.26 * Math.min(1, Math.max(0, (y - 428) / 235))
+export const sizeAt = (place: Place, y: number) => {
+  const [low, high, min] = place.depth
+  return min + (1 - min) * Math.min(1, Math.max(0, (y - high) / (low - high)))
+}

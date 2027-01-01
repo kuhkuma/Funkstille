@@ -7,10 +7,11 @@ from PIL import Image
 
 SRC, OUT = Path('assets/pixel-test'), Path('public/pixel-test')
 OUT.mkdir(parents=True, exist_ok=True)
-hier = np.array(Image.open(SRC / 'dorfstrasse.png').convert('RGB'))
-drueben = np.array(Image.open(SRC / 'dorfstrasse_drueben.png').convert('RGB'))
-assert hier.shape == drueben.shape
-H, W = hier.shape[:2]
+H, W = 941, 1672
+def scene(name):
+    a = np.array(Image.open(SRC / f'{name}.png').convert('RGB'))
+    assert a.shape == (H, W, 3), name
+    return a
 
 def save(a, name, q=90):
     Image.fromarray(a).save(OUT / f'{name}.webp', quality=q, method=6)
@@ -18,56 +19,74 @@ def save(a, name, q=90):
 def poly(mask, pts, v):
     cv2.fillPoly(mask, [np.array(pts, np.int32)], v)
 
-# Vordergrund: alles, was unterhalb der Straße steht und Mia verdeckt.
-SURE = [
-    [(0, 715), (24, 705), (24, 648), (86, 648), (92, 732), (248, 732), (292, 855), (292, 941), (0, 941)],
-    [(292, 868), (470, 862), (712, 856), (742, 866), (742, 941), (292, 941)],
-    [(908, 858), (945, 846), (1120, 842), (1120, 820), (1238, 820), (1240, 830), (1552, 822), (1540, 732), (1672, 645), (1672, 941), (945, 941)],
-]
-MAYBE = [
-    [(0, 695), (20, 640), (92, 640), (98, 722), (258, 722), (300, 765), (400, 765), (620, 785), (620, 835), (745, 840), (752, 941), (0, 941)],
-    [(898, 941), (898, 850), (935, 830), (958, 765), (1080, 765), (1085, 812), (1320, 800), (1325, 745), (1510, 745), (1530, 790), (1530, 722), (1672, 622), (1672, 941)],
-]
-def foreground(img, dead):
+# Vordergrund je Ort: sichere Umrisse und Bereiche, in denen Zweige und Büsche liegen können.
+PLACES = {
+    'dorf': dict(
+        hier='dorfstrasse', drueben='dorfstrasse_drueben', lamps=[(1102, 0)], cut=(670, 120), twig_top=775, gap=(620, 950),
+        sure=[
+            [(0, 715), (24, 705), (24, 648), (86, 648), (92, 732), (248, 732), (292, 855), (292, 941), (0, 941)],
+            [(292, 868), (470, 862), (712, 856), (742, 866), (742, 941), (292, 941)],
+            [(908, 858), (945, 846), (1120, 842), (1120, 820), (1238, 820), (1240, 830), (1552, 822), (1540, 732), (1672, 645), (1672, 941), (945, 941)],
+        ],
+        maybe=[
+            [(0, 695), (20, 640), (92, 640), (98, 722), (258, 722), (300, 765), (400, 765), (620, 785), (620, 835), (745, 840), (752, 941), (0, 941)],
+            [(898, 941), (898, 850), (935, 830), (958, 765), (1080, 765), (1085, 812), (1320, 800), (1325, 745), (1510, 745), (1530, 790), (1530, 722), (1672, 622), (1672, 941)],
+        ]),
+    'hafen': dict(
+        hier='hafen', drueben='hafen_drueben', lamps=[(297, 3), (1092, 5)], cut=(0, 0), twig_top=765, gap=(600, 920),
+        sure=[
+            [(0, 834), (30, 832), (30, 788), (82, 788), (86, 834), (184, 834), (236, 912), (245, 872), (440, 858), (682, 858), (688, 846), (716, 846), (716, 941), (0, 941)],
+            [(874, 850), (904, 850), (910, 862), (1085, 858), (1087, 818), (1114, 818), (1116, 832), (1188, 832), (1190, 818), (1214, 818), (1218, 845), (1506, 858), (1530, 834), (1594, 834), (1598, 788), (1644, 788), (1648, 834), (1672, 834), (1672, 941), (905, 941)],
+        ],
+        maybe=[
+            [(0, 824), (22, 822), (24, 778), (90, 778), (92, 824), (200, 824), (260, 805), (318, 772), (415, 772), (440, 815), (468, 815), (470, 768), (590, 768), (592, 825), (685, 835), (722, 838), (722, 941), (0, 941)],
+            [(866, 941), (866, 842), (912, 836), (915, 765), (1042, 765), (1046, 822), (1082, 808), (1222, 808), (1325, 795), (1328, 762), (1490, 762), (1494, 815), (1525, 822), (1588, 824), (1590, 778), (1654, 778), (1656, 822), (1672, 822), (1672, 941)],
+        ]),
+}
+def foreground(img, c, dead):
+    sure, maybe = np.zeros((H, W), np.uint8), np.zeros((H, W), np.uint8)
+    for p in c['sure']: poly(sure, p, 1)
+    for p in c['maybe']: poly(maybe, p, 1)
     if dead:  # Im Drüben ähneln sich Sand und Gras: feste Umrisse plus dunkle Zweige
-        sure, maybe = np.zeros((H, W), np.uint8), np.zeros((H, W), np.uint8)
-        for p in SURE: poly(sure, p, 1)
-        for p in MAYBE: poly(maybe, p, 1)
-        sure[:670, :120] = 0
+        sure[:c['cut'][0], :c['cut'][1]] = 0
         lum = img @ np.array([.3, .59, .11])
-        near = cv2.GaussianBlur(lum, (0, 0), 12)
-        twig = (maybe > 0) & (lum < 62) & (lum < near - 14)
-        twig[:775] = False
-        twig[:, 620:950] = False
-        return ((sure > 0) | twig).astype(np.uint8) * 255
+        twig = (maybe > 0) & (lum < 62) & (lum < cv2.GaussianBlur(lum, (0, 0), 12) - 14)
+        twig[:c['twig_top']] = False
+        twig[:, c['gap'][0]:c['gap'][1]] = False
+        twig = twig.astype(np.uint8)
+        twig[cv2.morphologyEx(twig, cv2.MORPH_OPEN, np.ones((1, 7), np.uint8)) > 0] = 0   # waagerechte Pflasterfugen
+        n, lab, st, _ = cv2.connectedComponentsWithStats(twig | (sure > 0).astype(np.uint8), connectivity=8)
+        for i in range(1, n):
+            if st[i, 4] < 90: twig[lab == i] = 0
+        return ((sure > 0) | (twig > 0)).astype(np.uint8) * 255
     m = np.full((H, W), cv2.GC_BGD, np.uint8)
-    for p in MAYBE: poly(m, p, cv2.GC_PR_FGD)
-    for p in SURE: poly(m, p, cv2.GC_FGD)
-    m[:600] = cv2.GC_BGD
+    m[maybe > 0] = cv2.GC_PR_FGD
+    m[sure > 0] = cv2.GC_FGD
     cv2.grabCut(img[..., ::-1].copy(), m, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK)
     fg = ((m == cv2.GC_FGD) | (m == cv2.GC_PR_FGD)).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(fg)   # lose Flecken (Laub auf der Straße) weg
     for i in range(1, n):
         if st[i, 4] < 60: fg[lab == i] = 0
-    sure = np.zeros((H, W), np.uint8)
-    for p in SURE: poly(sure, p, 1)
-    c = img.astype(int)
-    fg[(sure == 0) & (c[..., 2] > c[..., 0] + 6) & (c.sum(2) > 110)] = 0   # bläuliches Pflaster bleibt Straße
+    q = img.astype(int)
+    fg[(sure == 0) & (q[..., 2] > q[..., 0] + 6) & (q.sum(2) > 110)] = 0   # bläuliches Pflaster bleibt Straße
     return fg * 255
 
-# Laterne: steht auf dem Gehweg, verdeckt Mia nur, wenn sie dahinter fährt.
-def lamp():
+# Laternen stehen auf dem Gehweg und verdecken Mia nur, wenn sie dahinter fährt.
+def lamp(cx, dy):
     m = np.zeros((H, W), np.uint8)
-    poly(m, [(1097, 495), (1106, 495), (1108, 625), (1113, 668), (1112, 674), (1090, 674), (1089, 668), (1094, 625)], 255)
-    poly(m, [(1102, 436), (1120, 460), (1113, 496), (1091, 496), (1084, 460)], 255)
+    at = lambda pts: [(x - 1102 + cx, y + dy) for x, y in pts]
+    poly(m, at([(1097, 495), (1106, 495), (1108, 625), (1113, 668), (1112, 674), (1090, 674), (1089, 668), (1094, 625)]), 255)
+    poly(m, at([(1102, 436), (1120, 460), (1113, 496), (1091, 496), (1084, 460)]), 255)
     return m
 
-for name, img in (('hier', hier), ('drueben', drueben)):
-    save(img, name)
-    fg = foreground(img, name == 'drueben')
-    ys = 620
-    save(np.dstack([img, fg])[ys:], f'vorn_{name}')
-    save(np.dstack([img, lamp()])[430:680, 1080:1125], f'laterne_{name}')
+for place, c in PLACES.items():
+    for world in ('hier', 'drueben'):
+        img = scene(c[world])
+        save(img, f'{place}_{world}')
+        save(np.dstack([img, foreground(img, c, world == 'drueben')])[620:], f'{place}_vorn_{world}')
+        for i, (cx, dy) in enumerate(c['lamps']):
+            save(np.dstack([img, lamp(cx, dy)])[430:690, cx - 22:cx + 23], f'{place}_laterne{i}_{world}')
+hier = scene('dorfstrasse')
 
 # Watt: Fläche, die bei Flut voll Wasser steht (ohne Baum, Schafe, Pfosten und Station).
 r, g, b = (hier[..., i].astype(int) for i in range(3))
@@ -82,7 +101,16 @@ flood[:] = (np.array([92, 116, 172]) * (1 - t) + np.array([62, 84, 140]) * t).as
 for _ in range(900):  # kleine Wellenstriche
     y = int(rng.integers(40, 200)) // 2 * 2; x = int(rng.integers(0, 1160)); w = int(rng.integers(6, 12 + y // 6))
     flood[y:y + 2, x:x + w] = (118, 146, 204) if rng.random() < .6 else (50, 70, 122)
-save(np.dstack([flood, watt.astype(np.uint8)])[:206, :1180], 'flut')
+save(np.dstack([flood, watt.astype(np.uint8)])[:206, :1180], 'dorf_flut')
+
+# Hafenwasser: Stellen ohne Boote, Steg und Poller, an denen Lichter glitzern dürfen.
+q = scene('hafen').astype(int)
+sea = ((q[..., 2] > q[..., 0] + 28) & (q[..., 2] > 70)).astype(np.uint8)
+sea[:152] = 0; sea[450:] = 0
+sea = cv2.erode(cv2.morphologyEx(sea, cv2.MORPH_CLOSE, np.ones((3, 5), np.uint8)), np.ones((7, 19), np.uint8))
+ys, xs = np.nonzero(sea)
+pick = np.random.default_rng(7).choice(len(xs), 150, replace=False)
+Path('src/pixel/glitter.ts').write_text('// Erzeugt von scripts/pixel-assets.py\nexport const GLITTER: readonly (readonly [number, number])[] = ' + str([[int(xs[i]), int(ys[i])] for i in pick]).replace(' ', '') + '\n')
 
 # Mia: 12 Felder (Seite, vorn, hinten je 4), gleiche Größe, Grundlinie unten, Mitte = Auflagepunkt.
 FW, FH = 264, 256
