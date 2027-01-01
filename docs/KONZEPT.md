@@ -81,6 +81,16 @@ Orte: Dorfstraße, Hafen, Deichvorland.
 - Sechs freiwillige Funkspuren. Alle zusammen verraten für später: Jemand funkt aus Deichhaven im Herbst 1957.
 
 ### Kapitel 2 – Die Freunde
+**Ablauf (Plan, Ziel 20 bis 25 Minuten):**
+1. Am nächsten Tag im Baumhaus. Tobi glaubt Mia, Karla und Ole nicht. Jeder will einen Beweis.
+2. Tobi braucht Teile vom Schrottplatz. Mia spielt ihn zum ersten Mal: Er kann Dinge reparieren und öffnen.
+3. Karla wettet, dass es kein Drüben gibt. Mia zeigt es ihr. Danach klettert Karla über Zäune, Stapel und Dächer.
+4. Ole hat seine Karte auf dem Marktplatz verloren. Wer sie findet, sieht mit ihm versteckte Wege.
+5. Am Baumhaus wechselt man die Figur. Jede Aufgabe braucht mindestens zwei Kinder und beide Welten.
+6. Schrottplatz: Gassen zwischen den Stapeln, drüben anders verschüttet als hier. Draht und Antennenstab holen.
+7. Mit der Richtantenne peilt die Gruppe von drei Orten. Die Linien schneiden sich am Pfahlkreis im Watt.
+8. Frau Lührs im Buchladen hat einen Zeitungsausschnitt von 1957. Die Turmuhr drüben steht auf zehn nach drei.
+
 Orte neu: Marktplatz, Krähenholz, Schrottplatz.
 - Mia überzeugt Tobi, Karla und Ole, jeweils mit einer kleinen Aufgabe, die deren Fähigkeit vorstellt.
 - Baumhaus als Treffpunkt: Figuren wechseln, Hinweise an der Pinnwand verbinden, auf Ebbe warten.

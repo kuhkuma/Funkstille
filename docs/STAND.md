@@ -35,7 +35,7 @@ Bekannte Einschränkungen:
 
 Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (spielt das Rätsel komplett durch, Bilder in `docs/screens/pixel-*.jpg`). Letzter Lauf: bestanden.
 
-Nächste Schritte: Ausgebautes Kapitel 1 testen und Spielzeit prüfen, danach Kapitel 2 (Marktplatz, Krähenholz, Schrottplatz; Tobi, Karla und Ole).
+Nächste Schritte: Bilder für Kapitel 2 (siehe `docs/BILDER.md`), dann Figurenwechsel, Fähigkeiten und die drei neuen Orte bauen.
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.

@@ -62,3 +62,15 @@ nach rechts, sonst identisch in Größe und Höhe. Reine Seitenansicht,
 transparenter Hintergrund, kein Schatten.
 Völlig eigenständig, kein Wesen aus Spielen, Serien oder Filmen.
 ```
+
+## Kapitel 2
+
+Orte (je ein Bild hier und eines im Drüben): Marktplatz (links an die Dorfstraße), Krähenholz mit Baumhaus (südlich der Dorfstraße), Schrottplatz (südlich des Hafens). Die genauen Prompts stehen im Chat vom 1. Januar 2027.
+
+Figuren, jeweils auf dem Rad von der Seite sowie von vorn und hinten, im Stil von Mia:
+- Tobi, 12: rote Haare, Brille, Latzhose, gestreifter Pullover, dunkelgrünes Rad mit Drahtkorb.
+- Karla, 12: schwarze Locken mit Stirnband, rote Windjacke, Pflaster am Knie, Kletterseil, blaues BMX-Rad.
+- Ole, 10: blonder Topfschnitt, zu großer olivgrüner Parka, Fernglas, kleines orangefarbenes Rad mit Wimpel.
+- Frau Lührs (stehend): Buchhändlerin, graue Hochsteckfrisur, Lesebrille an einer Kette, weinrote Strickjacke.
+
+Hinweis: PixelLab wurde getestet (Tobi in 48 × 48) und passt im Stil nicht zu den vorhandenen Figuren. Figuren entstehen weiter mit ChatGPT.
