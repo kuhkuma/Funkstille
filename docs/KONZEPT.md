@@ -81,6 +81,8 @@ Orte: Dorfstraße, Hafen, Deichvorland.
 - Sechs freiwillige Funkspuren. Alle zusammen verraten für später: Jemand funkt aus Deichhaven im Herbst 1957.
 
 ### Kapitel 2 – Die Freunde
+**Umgesetzt am 2. Januar 2027**, spielbar; Einzelheiten in `STAND.md`.
+
 **Ablauf (Plan, Ziel 20 bis 25 Minuten):**
 1. Am nächsten Tag im Baumhaus. Tobi glaubt Mia, Karla und Ole nicht. Jeder will einen Beweis.
 2. Tobi braucht Teile vom Schrottplatz. Mia spielt ihn zum ersten Mal: Er kann Dinge reparieren und öffnen.

@@ -49,13 +49,13 @@ export const PARTS: (Find & { name: string; text: string })[] = [
 
 /** Dinge zum Ansehen: kein Muss, aber manche verraten etwas. */
 export const SIGHTS: { place: PlaceId; x: number; y: number; r: number; hier: string; drueben: string; flag?: Flag }[] = [
-  { place: 'dorf', x: 1174, y: 676, r: 64, flag: 'zettel', hier: 'In der Telefonzelle klebt ein Zettel in Jonas’ Schrift: „Deichtor, 94,5. Nur bei Ebbe!“', drueben: 'Der Hörer baumelt am Kabel. Mia hält ihn ans Ohr. Es rauscht wie eine Muschel.' },
+  { place: 'dorf', x: 1174, y: 676, r: 64, flag: 'zettel', hier: 'In der Telefonzelle klebt ein Zettel in Jonas’ Schrift: „Deichtor, 94,5. Nur bei Ebbe!“', drueben: 'Der Hörer baumelt am Kabel. Ans Ohr gehalten rauscht er wie eine Muschel.' },
   { place: 'dorf', x: 1450, y: 700, r: 80, hier: 'Frau Lührs’ Kombi. Auf dem Rücksitz liegen Bücherkisten und ein Regenschirm.', drueben: 'Der Kombi steht offen. Der Schlüssel steckt, der Tacho zeigt null Kilometer.' },
   { place: 'dorf', x: 290, y: 690, r: 60, hier: 'Der windschiefe Baum. Jonas und Mia haben hier ihre Namen eingeritzt.', drueben: 'Der Baum ist kahl. Im Stamm steht nur ein einziger Name: Jonas.' },
-  { place: 'hafen', x: 1318, y: 688, r: 56, hier: 'Hafenkneipe „Zum Priel“. Drinnen lacht jemand. Es riecht nach Bratkartoffeln.', drueben: 'Durch die blinde Scheibe sieht Mia gedeckte Tische. Die Wanduhr steht auf zehn nach drei.' },
+  { place: 'hafen', x: 1318, y: 688, r: 56, hier: 'Hafenkneipe „Zum Priel“. Drinnen lacht jemand. Es riecht nach Bratkartoffeln.', drueben: 'Durch die blinde Scheibe sieht man gedeckte Tische. Die Wanduhr steht auf zehn nach drei.' },
   { place: 'markt', x: 290, y: 612, r: 80, hier: 'Der Buchladen von Frau Lührs. Im Schaufenster liegt ein Bildband über die Sturmflut von 1957.', drueben: 'Das Schaufenster ist leer und blind. Nur ein einziges Buch liegt noch da, aufgeschlagen.' },
   { place: 'markt', x: 600, y: 612, r: 60, hier: 'Die Bäckerei. Es duftet nach Franzbrötchen.', drueben: 'Die Bäckerei ist dunkel. Es riecht nach kaltem Rauch.' },
-  { place: 'markt', x: 828, y: 772, r: 62, hier: 'Die alte Dorfpumpe. Das Wasser schmeckt nach Eisen.', drueben: 'Mia drückt den Schwengel. Es kommt nur Sand.' },
+  { place: 'markt', x: 828, y: 772, r: 62, hier: 'Die alte Dorfpumpe. Das Wasser schmeckt nach Eisen.', drueben: 'Der Schwengel geht schwer. Es kommt nur Sand.' },
   { place: 'markt', x: 1127, y: 612, r: 70, hier: 'Die Kirche. Die Turmuhr geht seit Jahren fünf Minuten vor.', drueben: 'Die Turmuhr steht. Zehn nach drei.' },
   { place: 'markt', x: 1355, y: 612, r: 50, hier: 'Am Anschlagbrett hängt ein neuer Zettel: „Vermisst: Jonas, 16 Jahre.“ Mama hat ihn aufgehängt.', drueben: 'Am Brett hängen lauter leere Zettel. Nur auf einem steht etwas: „Vermisst“. Das Foto darunter fehlt.' },
   { place: 'markt', x: 1515, y: 612, r: 56, hier: 'Der Bus in die Stadt fährt zweimal am Tag. Der nächste erst morgen früh.', drueben: 'Im Wartehäuschen hängt ein Fahrplan. Jede Abfahrt: zehn nach drei.' },
@@ -67,5 +67,5 @@ export const SIGHTS: { place: PlaceId; x: number; y: number; r: number; hier: st
   { place: 'schrott', x: 1250, y: 420, r: 90, hier: 'Ein Stapel kaputter Fernseher. Tobi holt sich hier immer Ersatzteile.', drueben: 'Einer der Fernseher flimmert. Ganz ohne Strom.' },
   { place: 'schrott', x: 380, y: 772, r: 90, hier: 'Drei alte Kühlschränke, rostig wie ein Kutter im Winter.', drueben: 'Die Kühlschränke summen. Alle drei.' },
   { place: 'schrott', x: 1040, y: 774, r: 70, hier: 'Alte Dachantennen. Genau so etwas könnte Tobi gebrauchen.', drueben: 'Die Antennen zeigen alle in dieselbe Richtung: hinaus aufs Watt.' },
-  { place: 'hafen', x: 610, y: 686, r: 56, hier: 'Taue, Fässer, Bojen. Die Möwe schaut, als hätte Mia etwas zu essen dabei.', drueben: 'Die Netze sind starr wie Draht. Keine Möwe weit und breit.' },
+  { place: 'hafen', x: 610, y: 686, r: 56, hier: 'Taue, Fässer, Bojen. Die Möwe schaut, als gäbe es gleich etwas zu essen.', drueben: 'Die Netze sind starr wie Draht. Keine Möwe weit und breit.' },
 ]

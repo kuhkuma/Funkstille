@@ -74,3 +74,19 @@ Figuren, jeweils auf dem Rad von der Seite sowie von vorn und hinten, im Stil vo
 - Frau Lührs (stehend): Buchhändlerin, graue Hochsteckfrisur, Lesebrille an einer Kette, weinrote Strickjacke.
 
 Hinweis: PixelLab wurde getestet (Tobi in 48 × 48) und passt im Stil nicht zu den vorhandenen Figuren. Figuren entstehen weiter mit ChatGPT.
+
+### Noch offen für Kapitel 2: Frau Lührs und Hinnerk
+```
+Zwei Spielfiguren nebeneinander, gleiche detaillierte Pixel-Art und
+gleiche Proportionen wie Mama und Hafenmeister Brodersen aus diesem Spiel,
+stehend, schräg von vorn, ganze Figur mit Füßen.
+Links: Buchhändlerin, etwa 60, graue Hochsteckfrisur, Lesebrille an
+einer Kette, weinrote Strickjacke, langer dunkler Rock, ein Buch im Arm,
+freundlicher, wacher Blick.
+Rechts: Schrottplatzbesitzer, etwa 55, kräftig, grauer Dreitagebart,
+ölverschmierter blauer Overall, Schiebermütze, Schraubenschlüssel in
+der Hand, gutmütig-mürrisch.
+Beide gleich hoch im Bild, mit deutlichem Abstand, nichts überlappt.
+Eigenständige Figuren, keine bekannten Personen oder Charaktere.
+Transparenter Hintergrund, kein Schatten, kein Text. Querformat.
+```

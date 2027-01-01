@@ -4,13 +4,14 @@ import type { Save } from '../core/types'
 import { BEACONS, BOAT, DIKE_GATE_Y, FOLK, H, LEVER, PIER_Y, PLACES, PLANK, SHED, W, atStation, inReed, inside, onLane, sizeAt, type PlaceId } from './scene'
 import { CRANE, PARTS, SECRET, SIGHTS, TAPES, TUNE, canTurn, closeness, craneStart, garble, hook } from './extras'
 import { FLAGS, NAMES, TALK, fresh, goal, hints, items, notes, tapes, type Line } from './story'
+import { asHero, CAMP, DIG, HEROES, MARKS, POSTS, SAY, bearing, bearingsDone, campNews, offBy, partsDone, press, tubesStart, type Hero, type Post } from './chapter2'
 import { roam, spawn, type Lure } from './ghosts'
 import * as audio from './audio'
 
 const el = (id: string) => document.getElementById(id)!
 const canvas = el('c') as HTMLCanvasElement
 const g = canvas.getContext('2d', { alpha: false })!
-const FW = 264, FH = 256, MIA = 0.5 // Feld im Figurenbild und Größe in der Szene
+const MIA = 0.5 // Größe der Figuren in der Szene
 const ORDER = [[0, 1, 2, 3], [0, 3, 2, 1], [2, 0, 1, 3]] // Tretfolge: Seite, vorn, hinten
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -18,7 +19,9 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 const save = { time: 715, world: 'deichhaven', flags: {}, vars: { tide: 0.735 } } as unknown as Save
 const s = { x: 400, y: 760, vx: 0, vy: 0, look: 0, flip: 1, pedal: 0, there: 0, target: 0, signal: 0, t: 0, camX: 0, camY: 0, edge: 0, light: true }
 /** Fortschritt; wird zusammen mit Ort und Gezeiten gespeichert. */
-const story = { place: 'dorf' as PlaceId, ...fresh() }
+const story = { place: 'dorf' as PlaceId, hero: 'mia' as Hero, ...fresh() }
+const heroName = () => HEROES.find((h) => h.id === story.hero)!.name
+const haunted = () => story.place === 'deich' || story.place === 'schrott'
 let ghosts = spawn()
 let lure: Lure | null = null
 let danger = 0
@@ -50,7 +53,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) toggleLight()
   if (e.code === 'KeyQ' && !e.repeat) placeLure()
   if (e.code === 'KeyN' && !e.repeat) book(el('book').hidden)
-  if (e.code === 'Escape') { book(false); el('tuner').hidden = el('crane').hidden = true }
+  if (e.code === 'Escape') { book(false); for (const id of SHEETS) if (id !== 'end') el(id).hidden = true }
+  if (!el('bearing').hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) aim(deg + (e.code === 'ArrowLeft' ? -2 : 2))
   if (!el('tuner').hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) dial(mhz + (e.code === 'ArrowLeft' ? -0.1 : 0.1))
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
@@ -82,7 +86,7 @@ el('dialog').addEventListener('click', next)
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => audio.wake())
 el('tide').addEventListener('click', () => {
   if (read(save).ebbe) return say('Es ist Ebbe. Der Weg am Deich ist offen.')
-  waitForEbb(save); say('Mia wartet, bis das Wasser abläuft.')
+  waitForEbb(save); say(`${heroName()} wartet, bis das Wasser abläuft.`)
 })
 
 let sayTimer = 0
@@ -91,7 +95,7 @@ function say(text: string, seconds = 4) { el('say').textContent = text; el('say'
 // ---------- Gespräche ----------
 let lines: readonly Line[] = [], after: null | (() => void) = null
 const talking = () => lines.length > 0
-const SHEETS = ['book', 'end', 'tuner', 'crane']
+const SHEETS = ['book', 'end', 'tuner', 'crane', 'team', 'tubes', 'bearing', 'chart']
 const paused = () => talking() || SHEETS.some((id) => !el(id).hidden)
 function speak(what: readonly Line[], then: null | (() => void) = null) {
   lines = what; after = then; sayTimer = 0; el('say').classList.remove('on'); endStick(); keys.clear(); showLine()
@@ -101,8 +105,10 @@ function showLine() {
   if (!talking()) return
   const [who, text] = lines[0], radio = who === 'jonas' || who === 'tobi' || who === 'fremd'
   const face = el('face') as HTMLImageElement
-  face.hidden = radio; el('waves').hidden = !radio
-  if (!radio) face.src = `pixel-test/kopf_${who}.webp`
+  const plain = who === 'luehrs' || who === 'hinnerk' // noch ohne Bild
+  el('dialog').classList.toggle('plain', plain)
+  face.hidden = radio || plain; el('waves').hidden = !radio
+  if (!face.hidden) face.src = `pixel-test/kopf_${who === 'tobias' ? 'tobi' : who}.webp`
   el('who').textContent = NAMES[who]; el('line').textContent = text
 }
 function next() {
@@ -118,6 +124,8 @@ function action(): { label: string; hot: boolean; run: () => void } {
   const near = (x: number, y: number, r: number) => Math.hypot(s.x - x, (s.y - y) * 1.2) < r
   const there = !!s.target
   if (!there) for (const f of FOLK) if (f.place === story.place && near(f.x, f.y, 105)) return { label: 'Reden', hot: true, run: f.who === 'mama' ? mama : brodersen }
+  const task = story.tobi ? quest(near, there) : null
+  if (task) return task
   for (const t of TAPES) if (!story[t.flag] && t.place === story.place && t.drueben === there && near(t.x, t.y, 62)) return { label: 'Anhören', hot: true, run: () => listen(t) }
   if (story.contact) for (const p of PARTS) if (!story[p.flag] && p.place === story.place && p.drueben === there && near(p.x, p.y, 66)) return { label: 'Nehmen', hot: true, run: () => gain(p.flag, p.text, 6) }
   if (story.place === 'hafen') {
@@ -139,9 +147,11 @@ function act() {
   action().run()
 }
 function mama() {
+  if (story.hero !== 'mia') return say(`„${heroName()}! Passt bitte aufeinander auf. Und schick mir Mia zum Essen nach Hause.“`, 5)
   speak(!story.mama ? TALK.mamaFirst : story.tobi ? TALK.mamaEnd : TALK.mamaLater, () => { if (!story.mama) { story.mama = true; store(); say('Jonas’ Funkgerät eingesteckt. Was Mia herausfindet, steht im Buch.', 5) } })
 }
 function brodersen() {
+  if (story.hero !== 'mia') return say('„Noch mehr Kinder“, brummt Brodersen. „Geht mir bloß nicht ins Watt.“', 5)
   if (story.key) return speak(TALK.brodersenLater)
   if (story.lamp) return speak(TALK.brodersenKey, () => gain('key', 'Kutterschlüssel bekommen. Die Öllampe darf Mia behalten.'))
   if (story.asked) return speak(TALK.brodersenWait)
@@ -168,6 +178,7 @@ function station() {
     return say(`Eine alte Rufanlage, völlig tot. Es fehlt noch ${miss}. Vielleicht liegt so etwas hier im Strandgut.`, 8)
   }
   speak(TALK.ending, () => {
+    put('endTitle', 'Ende von Kapitel 1'); put('endText', 'Mia weiß jetzt, wo Jonas ist. Und sie ist nicht mehr allein.')
     story.tobi = true; store(); audio.fx.found()
     put('endFacts', `Spielzeit: ${Math.max(1, Math.round(story.sec / 60))} Minuten. Funkspuren: ${tapes(story)} von 6.`)
     el('end').hidden = false
@@ -179,6 +190,106 @@ function listen(t: (typeof TAPES)[number]) {
     if (tapes(story) === 6 && !story.secret) speak(SECRET, () => gain('secret', 'Alle Funkspuren gefunden. Wer funkt da aus dem Jahr 1957?', 7))
   })
 }
+
+// ---------- Kapitel 2 ----------
+type Near = (x: number, y: number, r: number) => boolean
+function quest(near: Near, there: boolean): ReturnType<typeof action> | null {
+  const does = (label: string, run: () => void) => ({ label, hot: true, run })
+  /** Nur eine bestimmte Figur kann das; die anderen sehen, was fehlt. */
+  const only = (who: Hero, label: string, run: () => void, other: string) => (story.hero === who ? does(label, run) : { label: 'Ansehen', hot: true, run: () => say(other, 6) })
+  if (story.place === 'wald' && !there) {
+    if ((Object.keys(CAMP) as Hero[]).some((k) => k !== story.hero && near(CAMP[k].x, CAMP[k].y, 88))) return does('Reden', camp)
+    if (story.oleDabei && !story.kompass && story.hero === 'ole' && near(DIG.x, DIG.y, 74)) return does('Graben', () => gain('kompass', 'Unter dem Laub liegt eine Blechdose. Darin: Jonas’ Kompass! Die Nadel zeigt aufs Watt.', 8))
+  }
+  if (story.place === 'markt' && !there) {
+    if (story.treff && !story.karte && near(1515, 614, 62)) return only('karla', 'Klettern', () => gain('karte', 'Karla ist mit zwei Griffen oben. Oles Karte! Nur ein bisschen nass.'), 'Oben auf dem Wartehäuschen flattert ein Stück Papier. Viel zu hoch. Hier müsste jemand hochklettern.')
+    if (story.treff && !story.artikel && near(290, 614, 84)) return does('Reden', () => speak(asHero(SAY.luehrs, story.hero), () => gain('artikel', 'Zeitungsausschnitt von 1957 bekommen.', 5)))
+    if (story.antenne && !story.pMarkt && near(1127, 614, 80)) return only('karla', 'Peilen', () => openBearing('pMarkt'), 'Vom Kirchturm aus könnte man gut peilen. Aber die Leiter ist steil. Das traut sich nur Karla.')
+  }
+  if (story.place === 'schrott' && !there) {
+    if (story.treff && !story.draht && near(1500, 232, 88)) return story.hero === 'tobi' ? does('Radio', openTubes) : does('Reden', () => speak(asHero(SAY.hinnerk, story.hero)))
+    if (story.treff && !story.stab && near(1040, 776, 78)) return only('karla', 'Klettern', () => gain('stab', 'Karla schraubt ganz oben den besten Antennenstab ab und rutscht am Mast herunter.'), 'Der beste Antennenstab sitzt ganz oben am Mast. Da müsste jemand hochklettern.')
+  }
+  if (story.place === 'schrott' && there && story.treff && !story.roehre && near(1250, 420, 92)) return only('tobi', 'Ausbauen', () => gain('roehre', 'Tobi löst vier Schrauben. Die Röhre glimmt in seiner Hand weiter, ganz ohne Strom.'), 'Einer der Fernseher flimmert, ganz ohne Strom. Tobi wüsste, wie man die Röhre ausbaut.')
+  if (story.antenne && !there && !story.pSteg && story.place === 'hafen' && s.y < PIER_Y) return does('Peilen', () => openBearing('pSteg'))
+  if (story.antenne && !there && !story.pBoot && story.place === 'deich' && near(205, 545, 100)) return does('Peilen', () => openBearing('pBoot'))
+  return null
+}
+/** Gespräch am Lagerplatz, je nach Stand der Dinge. */
+function camp() {
+  if (!story.treff) return speak(SAY.treff, () => gain('treff', 'Tobi ist dabei! Über das Bild unter dem Buch wechselst du die Figur.', 7))
+  if (story.karte && !story.oleDabei) return speak(SAY.karte, () => gain('oleDabei', 'Ole ist dabei! Er findet, was andere übersehen.', 6))
+  if (partsDone(story) && !story.antenne) return speak(SAY.bauen, () => gain('antenne', 'Tobis Richtantenne ist fertig.', 5))
+  if (bearingsDone(story) && !story.ende2) return openChart()
+  say(story.ende2 ? '„Morgen bei Ebbe gehen wir zum Pfahlkreis. Alle zusammen.“' : story.antenne ? '„Kirchturm, Stegende, Ruderboot. Dann haben wir es.“' : !story.karlaDabei ? '„Zeig es mir“, sagt Karla. „Dein komisches Dorf ohne Wasser.“' : !story.oleDabei ? '„Meine Karte“, murmelt Ole. „Irgendwo auf dem Marktplatz.“' : '„Stab, Draht, Röhre, Kompass“, zählt Tobi an den Fingern ab.', 6)
+}
+// Figur wechseln
+tap('teamBtn', () => {
+  if (paused() || fade.dir) return
+  if (danger > 0.15) return say('Nicht jetzt! Ein Schatten ist in der Nähe.', 3)
+  endStick(); keys.clear()
+  el('crew').replaceChildren(...HEROES.filter((h) => h.free(story)).map((h) => {
+    const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('b'), t = document.createElement('span')
+    i.src = `pixel-test/kopf_${h.id}.webp`; i.alt = ''; n.textContent = h.name; t.textContent = h.can
+    b.dataset.hero = h.id; b.className = h.id === story.hero ? 'here' : ''; b.append(i, n, t)
+    b.addEventListener('click', () => { story.hero = h.id; el('team').hidden = true; audio.fx.found(); store(); say(`${h.name} übernimmt.`, 2.5); b.blur() })
+    return b
+  }))
+  el('team').hidden = false
+})
+tap('teamClose', () => { el('team').hidden = true })
+// Radio reparieren
+let tubes = tubesStart()
+function openTubes() { tubes = tubesStart(); endStick(); el('tubes').hidden = false; drawTubes('Jede Röhre schaltet ihre Nachbarn mit um. Alle fünf müssen glühen.') }
+function drawTubes(text: string) {
+  put('tubeText', text)
+  el('tubeRow').replaceChildren(...tubes.map((on, i) => {
+    const b = document.createElement('button'); b.className = on ? 'on' : ''; b.setAttribute('aria-label', `Röhre ${i + 1}, ${on ? 'glüht' : 'dunkel'}`)
+    b.addEventListener('click', () => {
+      tubes = press(tubes, i); audio.fx.lamp()
+      if (!tubes.every(Boolean)) return drawTubes(`${tubes.filter(Boolean).length} von 5 Röhren glühen.`)
+      el('tubes').hidden = true; speak(SAY.hinnerkDank, () => gain('draht', 'Eine Rolle Draht von Hinnerk bekommen.'))
+    })
+    return b
+  }))
+}
+tap('tubeReset', () => { tubes = tubesStart(); drawTubes('Alles auf Anfang.') }); tap('tubeClose', () => { el('tubes').hidden = true })
+// Peilen
+let post: Post = 'pSteg', deg = 0
+const WIND = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest']
+function openBearing(p: Post) { post = p; endStick(); el('bearing').hidden = false; aim(180) }
+function aim(v: number) {
+  put('aimTip', 'Dreh die Antenne, bis die vier Töne am lautesten sind.')
+  deg = (Math.round(v) + 360) % 360
+  const c = Math.max(0, 1 - offBy(deg, bearing(post)) / 70)
+  ;(el('aim') as HTMLInputElement).value = `${deg}`; put('aimDeg', `${deg}° ${WIND[Math.round(deg / 45) % 8]}`)
+  el('aimBar').style.width = `${Math.round(c ** 1.6 * 100)}%`; el('needle').style.transform = `rotate(${deg}deg)`
+}
+el('aim').addEventListener('input', () => aim(Number((el('aim') as HTMLInputElement).value)))
+tap('aimDown', () => aim(deg - 2)); tap('aimUp', () => aim(deg + 2)); tap('aimClose', () => { el('bearing').hidden = true })
+tap('aimSet', () => {
+  const off = offBy(deg, bearing(post))
+  if (off > 4) { audio.fx.lamp(); return put('aimTip', off < 15 ? 'Fast! Die Töne sind noch nicht ganz klar.' : 'Zu schwach. Die Richtung stimmt nicht.') }
+  el('bearing').hidden = true; gain(post, `Peilung vom Punkt „${POSTS[post].name}“ notiert. ${bearingsDone({ ...story, [post]: true }) ? 'Das war die dritte!' : ''}`.trim(), 5)
+})
+// Oles Karte
+function openChart() {
+  endStick(); el('chart').hidden = false; put('chartText', 'Drei Linien. Wo kommen die Töne her?')
+  el('marks').replaceChildren(...MARKS.map((m) => {
+    const b = document.createElement('button'); b.textContent = m.name
+    b.addEventListener('click', () => {
+      if (m.name !== 'Pfahlkreis') { audio.fx.lamp(); return put('chartText', `${m.name}? Da läuft nur eine Linie durch.`) }
+      el('chart').hidden = true
+      speak(SAY.finale, () => {
+        story.ende2 = true; store(); audio.fx.found()
+        put('endTitle', 'Ende von Kapitel 2'); put('endText', 'Jonas ist nicht allein. Und das Ziel liegt mitten im Watt.')
+        put('endFacts', `Spielzeit Kapitel 2: ${Math.max(1, Math.round(story.sec2 / 60))} Minuten. Funkspuren: ${tapes(story)} von 6.`); el('end').hidden = false
+      })
+    })
+    return b
+  }))
+}
+tap('chartClose', () => { el('chart').hidden = true })
 
 // ---------- Kran ----------
 let crane = craneStart()
@@ -237,7 +348,7 @@ function transmit() {
   if (!s.target && !read(save).ebbe) return say('„… warte … das Wasser … bei Ebbe …“')
   s.target = s.target ? 0 : 1; audio.fx.cross()
   save.world = (s.target ? 'drueben' : 'deichhaven') as Save['world']
-  if (s.target) { story.visits++; ghosts = spawn(); if (story.visits === 1) pending = TALK.jonasFirst; else say('Das Drüben. Ganz still.') }
+  if (s.target) { story.visits++; ghosts = spawn(story.place); if (story.visits === 1) pending = TALK.jonasFirst; else if (story.treff && !story.karlaDabei) { story.karlaDabei = true; pending = SAY.beweis } else say('Das Drüben. Ganz still.') }
   else { lure = null; say('Die Lichter sind wieder an.') }
   store()
 }
@@ -246,7 +357,7 @@ let pending: readonly Line[] | null = null
 
 // ---------- Licht und Köder ----------
 function toggleLight() { if (!paused()) { s.light = !s.light; audio.fx.lamp() } }
-const canLure = () => story.key && story.place === 'deich' && !!s.target
+const canLure = () => story.key && haunted() && !!s.target
 function placeLure() {
   if (paused() || fade.dir || !canLure()) return
   if (lure) return say('Die Öllampe brennt schon.', 2)
@@ -255,17 +366,17 @@ function placeLure() {
 const hidden = () => inReed(place, s.x, s.y)
 function haunt(dt: number) {
   danger = 0
-  if (story.place !== 'deich' || !s.target || s.there < 0.95 || fade.dir) return
+  if (!haunted() || !s.target || s.there < 0.95 || fade.dir) return
   if (!story.shadow) { story.shadow = true; store(); return speak(TALK.shadows) }
-  if (lure && (lure.left -= dt) <= 0) { lure = null; say('Die Öllampe ist aus. Mia hat sie wieder bei sich.', 3) }
+  if (lure && (lure.left -= dt) <= 0) { lure = null; say('Die Öllampe ist aus und wieder eingesteckt.', 3) }
   const out = roam(ghosts, { x: s.x, y: s.y, light: s.light, reed: hidden(), moving: Math.hypot(s.vx, s.vy) > 40 }, lure, dt)
   danger = out.danger
-  if (out.seen) { audio.fx.seen(); say('Ein Schatten hat Mia bemerkt! Ins Schilf, Licht aus!', 3) }
+  if (out.seen) { audio.fx.seen(); say(`Ein Schatten hat ${heroName()} bemerkt! ${place.hide ? 'Ins Schilf' : 'Hinter den Schrott'}, Licht aus!`, 3) }
   if (out.caught) {
     audio.fx.caught()
     blackout(() => {
-      Object.assign(s, { x: 836, y: 880, vx: 0, vy: 0, look: 2, light: false }); ghosts = spawn(); lure = null; snapCam = true
-      say('Kalt. Still. Mia steht wieder am Deich. Die Lampe ist aus.', 5)
+      Object.assign(s, story.place === 'schrott' ? { x: 835, y: 80, look: 1 } : { x: 836, y: 880, look: 2 }, { vx: 0, vy: 0, light: false }); ghosts = spawn(story.place); lure = null; snapCam = true
+      say(`Kalt. Still. ${heroName()} steht wieder ${story.place === 'schrott' ? 'am Eingang' : 'am Deich'}. Die Lampe ist aus.`, 5)
     }, 0.5)
   }
 }
@@ -287,7 +398,7 @@ function book(open: boolean) {
 /** Durchs Deichtor ins Vorland und zurück. */
 function throughGate(out: boolean) {
   blackout(() => {
-    enter(out ? 'deich' : 'dorf'); ghosts = spawn(); lure = null
+    enter(out ? 'deich' : 'dorf'); ghosts = spawn(story.place); lure = null
     Object.assign(s, out ? { x: 836, y: 870, vx: 0, vy: -90, look: 2 } : { x: 908, y: 470, vx: 0, vy: 60, look: 1 })
     snapCam = true; store(); say(s.target ? `${place.name} im Drüben` : place.name, 2.5)
   })
@@ -297,7 +408,7 @@ const tune = () => TUNE[story.place] ?? TUNE.dorf!
 /** Wechsel über einen Weg nach oben oder unten. */
 function walkTo(d: NonNullable<(typeof place)['doors']>[number]) {
   blackout(() => {
-    enter(d.to); ghosts = spawn(); lure = null
+    enter(d.to); ghosts = spawn(story.place); lure = null
     Object.assign(s, { x: d.at[0], y: d.at[1], vx: 0, vy: d.look === 1 ? 90 : -90, look: d.look })
     snapCam = true; store(); say(s.target ? `${place.name} im Drüben` : place.name, 2.5)
   })
@@ -337,7 +448,8 @@ function restore() {
       if (story.contact) story.fBoot = true
       if (story.tobi) story.panel = story.batt = story.cable = true
     }
-    story.sec = Number(d.story.sec) || 0
+    story.sec = Number(d.story.sec) || 0; story.sec2 = Number(d.story.sec2) || 0
+    story.hero = HEROES.find((h) => h.id === d.story.hero && h.free(story))?.id ?? 'mia'
     story.visits = Number(d.story.visits) || 0
     enter(d.story.place); s.x = d.x; s.y = d.y
     s.target = s.there = d.drueben ? 1 : 0
@@ -354,7 +466,7 @@ tap('again', () => {
   if (performance.now() - sure > 3000) { sure = performance.now(); return put('again', 'Wirklich? Noch einmal tippen') }
   book(false)
   blackout(() => {
-    Object.assign(story, fresh()); enter('dorf'); ghosts = spawn(); lure = null; pending = null
+    Object.assign(story, fresh(), { hero: 'mia' }); enter('dorf'); ghosts = spawn(story.place); lure = null; pending = null
     Object.assign(s, { x: 400, y: 760, vx: 0, vy: 0, there: 0, target: 0, look: 0, flip: 1, light: true })
     save.world = 'deichhaven' as Save['world']; save.time = 715; save.vars.tide = 0.735
     snapCam = true; store(); say('Deichhaven, Herbst 1987. Seit der Sturmnacht ist Mias Bruder verschwunden.', 6)
@@ -431,17 +543,18 @@ function move(dt: number) {
 
 const pic = (layer: string) => art[`${story.place}_${layer}`]
 function drawMia(there: number) {
-  const size = sizeAt(place, s.y) * MIA, w = FW * size, h = FH * size
+  const im0 = art[story.hero], fw = im0.width / 12, fh = im0.height
+  const size = sizeAt(place, s.y) * MIA, w = fw * size, h = fh * size
   const f = s.look * 4 + ORDER[s.look][Math.floor(s.pedal) % 4]
   const flip = s.look === 0 ? s.flip : 1
   const put = (im: HTMLImageElement, a: number, mirror: boolean) => {
     if (a <= 0.01) return
     g.save(); g.translate(s.x, s.y); g.scale(flip, mirror ? -0.8 : 1); g.globalAlpha = a
-    g.drawImage(im, f * FW, 0, FW, FH, -w / 2, -h, w, h); g.restore()
+    g.drawImage(im, f * fw, 0, fw, fh, -w / 2, -h, w, h); g.restore()
   }
-  if (!place.wet || place.wet(s.x, s.y)) put(art.mia, 0.2 * (1 - there), true) // Spiegelung auf dem nassen Pflaster
+  if (!place.wet || place.wet(s.x, s.y)) put(im0, 0.2 * (1 - there), true) // Spiegelung auf dem nassen Pflaster
   puff(DARK, s.x, s.y - 2, s.look ? 24 * size * 2 : w * 0.5, 9, 0.75)
-  put(art.mia, 1, false); put(art.mia_drueben, there, false)
+  put(im0, 1, false); put(art[`${story.hero}_drueben`], there, false)
   if (!s.light) return
   // Fahrradlampe.
   const im = there > 0.5 ? COLD : BEAM, a = 0.62 + 0.06 * noise(s.t, 2)
@@ -465,7 +578,7 @@ function step(dt: number) {
   s.t += dt
   if (fade.dir > 0 && (fade.v += dt / 0.32) >= 1) { fade.v = 1; fade.dir = -1; fade.then?.(); fade.then = null }
   else if (fade.dir < 0) { if (fade.hold > 0) fade.hold -= dt; else if ((fade.v -= dt / 0.4) <= 0) fade.v = fade.dir = 0 }
-  if (!paused()) { advance(save, dt); if (!story.tobi) story.sec += dt }
+  if (!paused()) { advance(save, dt); if (!story.tobi) story.sec += dt; else if (!story.ende2) story.sec2 += dt }
   const tuned = el('tuner').hidden ? -1 : tuning(s.t)
   const tide = read(save)
   move(dt); if (!paused()) haunt(dt)
@@ -474,7 +587,7 @@ function step(dt: number) {
   // Im Hafen ist vor dem ersten Übergang kaum etwas zu hören.
   s.signal = Math.max(0, 1 - d / 430) * (place.silent ? 0 : story.place === 'hafen' && !story.visits ? 0.35 : story.place === 'deich' && !story.contact ? 0 : 1)
   s.there += Math.sign(s.target - s.there) * Math.min(Math.abs(s.target - s.there), dt / 1.8)
-  if (s.target && !tide.ebbe && !fade.dir && !paused()) { s.target = 0; lure = null; audio.fx.cross(); save.world = 'deichhaven' as Save['world']; store(); say('Die Flut kommt. Das Drüben lässt Mia los.', 5) }
+  if (s.target && !tide.ebbe && !fade.dir && !paused()) { s.target = 0; lure = null; audio.fx.cross(); save.world = 'deichhaven' as Save['world']; store(); say('Die Flut kommt. Das Drüben lässt dich los.', 5) }
   const there = ease(s.there), here = 1 - there
 
   // Kamera folgt weich, schaut voraus und rastet auf ganze Gerätepunkte ein.
@@ -557,6 +670,11 @@ function step(dt: number) {
   }
   for (const t of TAPES) if (!story[t.flag] && t.place === story.place && t.drueben === !!s.target) glint(t.x, t.y, '#ffd591', WARM)
   if (story.contact) for (const p of PARTS) if (!story[p.flag] && p.place === story.place && p.drueben === !!s.target) glint(p.x, p.y, '#cfe6ff', COLD)
+  if (story.place === 'wald' && story.hero === 'ole' && story.oleDabei && !story.kompass && !s.target) glint(DIG.x, DIG.y, '#ffd591', WARM)
+  if (story.place === 'markt' && story.treff && !story.karte && here > 0.01) { // Oles Karte flattert auf dem Wartehäuschen
+    const k = Math.round(Math.sin(s.t * 5) * 2); g.globalAlpha = here
+    g.fillStyle = '#5a4a2c'; g.fillRect(1488, 463 - k, 30, 14); g.fillStyle = '#f0e2b8'; g.fillRect(1490, 461 - k, 26, 13); g.fillStyle = '#a8321e'; g.fillRect(1500, 464 - k, 8, 2); g.fillRect(1503, 462 - k, 2, 7)
+  }
   // Alles, was steht oder geht, von hinten nach vorn.
   const cast: { y: number; draw: () => void }[] = [{ y: s.y, draw: () => drawMia(there) }]
   for (const f of FOLK) if (f.place === story.place && here > 0.01) cast.push({ y: f.y, draw: () => {
@@ -568,7 +686,13 @@ function step(dt: number) {
       g.fillRect(f.x - 2, y - 8, 5, 10); g.fillRect(f.x - 2, y + 5, 5, 4)
     }
   } })
-  if (story.place === 'deich' && there > 0.01 && story.shadow) for (const q of ghosts) cast.push({ y: q.y, draw: () => {
+  if (story.place === 'wald' && story.tobi && here > 0.01) for (const k of Object.keys(CAMP) as Hero[]) if (k !== story.hero) cast.push({ y: CAMP[k].y, draw: () => {
+    const im = art[k], w = im.width / 12 * MIA, h = im.height * MIA, { x, y } = CAMP[k]
+    puff(DARK, x, y - 2, w * 0.5, 9, 0.7 * here)
+    g.save(); g.translate(x, y); g.scale(x > s.x ? -1 : 1, 1); g.globalAlpha = here; g.drawImage(im, 0, 0, im.width / 12, im.height, -w / 2, -h, w, h); g.restore()
+    if (k === 'tobi' || (k === 'mia' && story.hero === 'tobi')) if (campNews(story)) { const t = Math.round(y - h - 10 + Math.sin(s.t * 3) * 3); g.globalAlpha = here; g.fillStyle = '#ffd591'; g.fillRect(x - 2, t - 8, 5, 10); g.fillRect(x - 2, t + 5, 5, 4) }
+  } })
+  if (haunted() && there > 0.01 && story.shadow) for (const q of ghosts) cast.push({ y: q.y, draw: () => {
     const im = art.schatten, fw = im.width / 4, h = 232 * sizeAt(place, q.y), w = (fw / im.height) * h
     puff(DARK, q.x, q.y - 2, w * 0.42, 9, 0.5 * there)
     g.save(); g.translate(q.x, q.y); g.scale(q.dir, 1); g.globalAlpha = there * (0.95 + 0.05 * noise(s.t * 0.6, q.x * 0.01))
@@ -584,7 +708,7 @@ function step(dt: number) {
     g.globalCompositeOperation = 'lighter'; const a = Math.min(1, l.left / 2) * (0.85 + 0.15 * noise(s.t * 1.4, 3))
     puff(WARM, x, y - 12, 95, 95, a * 0.9); puff(WARM, x, y, 170, 50, a * 0.5); g.globalCompositeOperation = 'source-over'
   } }) }
-  const walkers = [{ x: s.x, y: s.y }, ...(story.place === 'deich' && there > 0.01 ? ghosts : []), ...(lure ? [lure] : [])]
+  const walkers = [{ x: s.x, y: s.y }, ...(haunted() && there > 0.01 ? ghosts : []), ...(lure ? [lure] : [])]
   const reeds = place.reeds.map((q, i) => ({ ...q, top: q.top ?? 590, i })).filter(({ x, w, base }) => walkers.some((p) => p.y < base && p.x > x - 90 && p.x < x + w + 90))
   for (const { x, base, top, i } of reeds) cast.push({ y: base, draw: () => {
     g.imageSmoothingEnabled = zoom < 1.5
@@ -634,7 +758,7 @@ function step(dt: number) {
   if (sayTimer > 0 && (sayTimer -= dt) <= 0) el('say').classList.remove('on')
   hud(tide)
   const speed = Math.hypot(s.vx, s.vy * 1.5)
-  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: tuned >= 0 ? 0.1 + tuned * 0.9 : s.signal, speed, reeds: hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && ['dorf', 'hafen', 'markt'].includes(story.place), quiet: talking() })
+  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: !el('bearing').hidden ? 0.2 + 0.8 * Math.max(0, 1 - offBy(deg, bearing(post)) / 70) : tuned >= 0 ? 0.1 + tuned * 0.9 : s.signal, speed, reeds: place.hide && hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && ['dorf', 'hafen', 'markt'].includes(story.place), quiet: talking() })
 }
 const shown: Record<string, string> = {}
 const put = (id: string, v: string) => { if (shown[id] !== v) el(id).textContent = shown[id] = v }
@@ -644,6 +768,8 @@ function hud(tide: ReturnType<typeof read>) {
   const ready = s.signal >= 0.8
   const now = action()
   el('talk').classList.toggle('ready', now.hot)
+  el('teamBtn').hidden = !story.treff
+  if (shown.team !== story.hero) { shown.team = story.hero; (el('teamFace') as HTMLImageElement).src = `pixel-test/kopf_${story.hero}.webp` }
   put('talk', now.label); put('goal', goal(story)); put('lamp', s.light ? 'Licht aus' : 'Licht an')
   el('lamp').classList.toggle('off', !s.light)
   el('lure').hidden = !canLure(); if (canLure()) put('lure', lure ? `${Math.ceil(lure.left)} s` : 'Öllampe')
@@ -654,7 +780,7 @@ function hud(tide: ReturnType<typeof read>) {
   el('water').style.transform = `scaleY(${(0.15 + ((tide.level + 1) / 2) * 0.8).toFixed(2)})`
 }
 
-const LAYERS = ['mia', 'mia_drueben', 'dorf_flut', 'deich_flut', 'mama', 'brodersen', 'schatten']
+const LAYERS = ['mia', 'mia_drueben', 'dorf_flut', 'deich_flut', 'mama', 'brodersen', 'schatten', 'tobi', 'tobi_drueben', 'karla', 'karla_drueben', 'ole', 'ole_drueben']
 for (const id of Object.keys(PLACES) as PlaceId[]) for (const world of ['hier', 'drueben']) {
   const p = PLACES[id]
   LAYERS.push(`${id}_${world}`, ...(p.open ? [] : [`${id}_vorn_${world}`]), ...p.lamps.flatMap((l, i) => (l.base ? [`${id}_laterne${i}_${world}`] : [])), ...p.reeds.map((_, i) => `${id}_schilf${i}_${world}`))
@@ -665,7 +791,7 @@ Promise.all(LAYERS.map((n) => new Promise<void>((ok, bad) => {
   const known = restore()
   if (!known) enter('dorf')
   addEventListener('resize', () => { resize(); snapCam = true }); resize(); step(0)
-  Object.assign(window, { pixelTest: { warp: (to: PlaceId, d: number) => { enter(to); s.target = s.there = d; save.world = (d ? 'drueben' : 'deichhaven') as Save['world']; ghosts = spawn(); snapCam = true }, dial, crane: () => crane, s, save, story, fade, step, act, stick, ghosts: () => ghosts, lure: () => lure, paused, next, talking, inside: () => inside(place, s.x, s.y) } })
+  Object.assign(window, { pixelTest: { tubes: () => tubes, aim, bearing, warp: (to: PlaceId, d: number) => { enter(to); s.target = s.there = d; save.world = (d ? 'drueben' : 'deichhaven') as Save['world']; ghosts = spawn(story.place); snapCam = true }, dial, crane: () => crane, s, save, story, fade, step, act, stick, ghosts: () => ghosts, lure: () => lure, paused, next, talking, inside: () => inside(place, s.x, s.y) } })
   say(known ? 'Weiter geht es.' : 'Deichhaven, Herbst 1987. Seit der Sturmnacht ist Mias Bruder verschwunden.', known ? 3 : 6)
   requestAnimationFrame(frame)
 }).catch(() => say('Ein Bild konnte nicht geladen werden. Bitte neu laden.', 60))

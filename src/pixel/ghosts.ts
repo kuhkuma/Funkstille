@@ -3,12 +3,17 @@ export interface Ghost { x: number; y: number; dir: number; leg: number; step: n
 export interface Prey { x: number; y: number; light: boolean; reed: boolean; moving: boolean }
 export interface Lure { x: number; y: number; left: number }
 
-const ROUTES: { path: [number, number][]; x: number; y: number }[] = [
+type Route = { path: [number, number][]; x: number; y: number }
+const YARD: Route[] = [
+  { path: [[832, 360], [832, 770]], x: 832, y: 740 },
+  { path: [[330, 480], [1480, 480]], x: 420, y: 480 },
+]
+const ROUTES: Route[] = [
   { path: [[1010, 575], [1530, 575]], x: 1500, y: 575 },
   { path: [[1060, 850], [1570, 850]], x: 1420, y: 850 },
   { path: [[430, 575], [900, 575]], x: 840, y: 575 },
 ]
-export const spawn = (): Ghost[] => ROUTES.map(({ path, x, y }) => ({ x, y, dir: -1, leg: 0, step: 0, alert: 0, mode: 'runde', wait: 0, path, tx: x, ty: y }))
+export const spawn = (place = 'deich'): Ghost[] => (place === 'schrott' ? YARD : ROUTES).map(({ path, x, y }) => ({ x, y, dir: -1, leg: 0, step: 0, alert: 0, mode: 'runde', wait: 0, path, tx: x, ty: y }))
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, (ay - by) * 1.3)
 
 /** Wie weit ein Schatten Mia bemerkt: Licht verrät sie, Schilf verbirgt sie. */

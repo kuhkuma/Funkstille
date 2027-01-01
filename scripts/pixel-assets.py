@@ -174,7 +174,7 @@ def shrink(c, height):
     s = cv2.resize(p, (round(c.shape[1] * k), height), interpolation=cv2.INTER_AREA)
     a = np.clip(s[..., 3:] / 255, 1e-4, 1); s[..., :3] = np.clip(s[..., :3] / a, 0, 255)
     return s
-def box(c, limit=120):
+def trim(c, limit=120):
     m = c[..., 3] > limit
     ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
     return c[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
@@ -184,10 +184,10 @@ def tone(s, rgb):
 folk = np.array(Image.open(SRC / 'mama_brodersen.png').convert('RGBA'))
 folk[folk[..., 3] < 40] = 0
 half = folk.shape[1] // 2
-for name, c in (('mama', box(folk[:, :half])), ('brodersen', box(folk[:, half:]))):
+for name, c in (('mama', trim(folk[:, :half])), ('brodersen', trim(folk[:, half:]))):
     save(tone(shrink(c, 270), (.84, .84, .95)), name, 92)
     top = c[:round(c.shape[0] * .36)]
-    save(tone(shrink(box(top), 112), (1, 1, 1)), f'kopf_{name}', 92)
+    save(tone(shrink(trim(top), 112), (1, 1, 1)), f'kopf_{name}', 92)
 mia_head = np.array(Image.open(SRC / 'mia_vorn_hinten.png').convert('RGBA'))[38:186, 100:262]
 save(tone(shrink(mia_head, 112), (1, 1, 1)), 'kopf_mia', 92)
 ghost = np.array(Image.open(SRC / 'schatten.png').convert('RGBA'))
@@ -272,3 +272,29 @@ for place, c in NEW.items():
             x0, y0, x1, y1 = box
             save(np.dstack([im, prop_mask(img if place == 'markt' or not painted else im, box, sure, place == 'markt')])[y0:y1, x0:x1], f'{place}_schilf{i}_{world}')
     print(place, 'Drüben gemalt' if painted else 'Drüben vorläufig')
+
+# Tobi, Karla, Ole: gleiche Feldordnung wie Mia (Seite, vorn, hinten je 4), etwas größeres Feld.
+KW, KH = 290, 300
+for kid, ks, kf in (('tobi', .44, .50), ('karla', .42, .50), ('ole', .39, .47)):
+    def grab(path, count):
+        im = np.array(Image.open(SRC / path).convert('RGBA'))
+        rows = (im[..., 3] > 200).sum(1) > 4
+        e = np.flatnonzero(np.diff(np.r_[0, rows.astype(int), 0]))
+        out = cells(path, [(a, z) for a, z in zip(e[::2], e[1::2]) if z - a > 200])
+        assert len(out) == count, (path, len(out))
+        return out
+    a, b = grab(f'{kid}_seite.png', 4), grab(f'{kid}_vorn_hinten.png', 8)
+    top = b[0][:round(b[0].shape[0] * .33)].copy(); top[top[..., 3] < 60] = 0
+    save(tone(shrink(trim(top), 112), (1, 1, 1)), f'kopf_{kid}', 92)
+    big = np.zeros((KH, KW * 12, 4))
+    for i, c in enumerate(a + b):
+        c = c.copy()
+        c[(c[..., 3] < 235) & (c[..., :3].min(2) > 150)] = 0
+        c[c[..., 3] < 60] = 0
+        t = shrink(c, round(c.shape[0] * (ks if i < 4 else kf)))
+        h, w = t.shape[:2]; x = KW * i + (KW - w) // 2
+        big[KH - h:, x:x + w] = t
+    save(tone(big, (.84, .84, .95)), kid, 92)
+    gr = big[..., :3] @ (.3, .59, .11); cd = big.copy()
+    cd[..., :3] = (big[..., :3] * .45 + gr[..., None] * .55) * (.68, .80, .98)
+    save(np.clip(cd, 0, 255).astype(np.uint8), f'{kid}_drueben', 92)

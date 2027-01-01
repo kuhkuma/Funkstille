@@ -20,6 +20,8 @@ export interface Place {
   reeds: { x: number; w: number; base: number; top?: number }[]
   /** Im Schilf kann man sich verstecken. */
   hide?: boolean
+  /** Deckung hinter hohen Dingen: Rechtecke (x0, y0, x1, y1). */
+  cover?: [number, number, number, number][]
   /** Hindernisse mitten in der Fahrfläche. */
   holes?: P[][]
   /** Übergänge nach oben oder unten: Zone (x0, y0, x1, y1), Ziel, Ankunft, Blickrichtung (1 zum Betrachter, 2 weg). */
@@ -135,6 +137,7 @@ Object.assign(PLACES, {
   schrott: {
     ...quiet,
     name: 'Schrottplatz',
+    cover: [[200, 222, 680, 301], [985, 222, 1460, 307], [155, 535, 670, 627], [960, 535, 1525, 627]],
     walk: [[750, -20], [920, -20], [925, 215], [1635, 215], [1635, 800], [70, 800], [70, 210], [745, 205]],
     holes: [box(175, 300, 700, 400), box(960, 306, 1480, 400), box(132, 626, 688, 748), box(937, 626, 1546, 752)],
     doors: [{ zone: [730, -40, 940, 14], to: 'hafen', at: [793, 892], look: 2 }],
@@ -158,7 +161,7 @@ export const LEVER: P = [150, 676]
 export const PLANK = { from: [792, 300] as P, to: [716, 284] as P }
 export const SHED: P = [474, 668]
 /** Mitten im Schilf: von Schatten nicht zu sehen. */
-export const inReed = (place: Place, x: number, y: number) => !!place.hide && y > 645 && y < 788 && place.reeds.some((q) => x > q.x + 48 && x < q.x + q.w - 48)
+export const inReed = (place: Place, x: number, y: number) => !!place.cover?.some((c) => x > c[0] && x < c[2] && y > c[1] && y < c[3]) || !!place.hide && y > 645 && y < 788 && place.reeds.some((q) => x > q.x + 48 && x < q.x + q.w - 48)
 /** Deichtor im Dorf und Stationstor im Vorland. */
 export const DIKE_GATE_Y = 438
 export const atStation = (x: number, y: number) => x > 1310 && y < 585

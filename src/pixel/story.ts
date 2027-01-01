@@ -1,11 +1,12 @@
+import { goal2, hints2, items2, notes2 } from './chapter2'
 // Kapitel 1: Gespräche, Ziele und Notizbuch. Nur Daten und Regeln, keine Darstellung.
-export type Who = 'mia' | 'mama' | 'brodersen' | 'jonas' | 'tobi' | 'fremd'
+export type Who = 'mia' | 'mama' | 'brodersen' | 'jonas' | 'tobi' | 'fremd' | 'tobias' | 'karla' | 'ole' | 'luehrs' | 'hinnerk'
 export type Line = readonly [Who, string]
-export const NAMES: Record<Who, string> = { mia: 'Mia', mama: 'Mama', brodersen: 'Hafenmeister Brodersen', jonas: 'Jonas, im Funk', tobi: 'Tobi, im Funk', fremd: 'Unbekannte Stimme' }
-export const FLAGS = ['mama', 'sawBoat', 'locked', 'asked', 'shed', 'lamp', 'key', 'coil', 'contact', 'shadow', 'tobi', 'zettel', 'gap', 'bridge', 'panel', 'batt', 'cable', 'fDorf', 'fSteg', 'fBoot', 't1', 't2', 't3', 't4', 't5', 't6', 'secret'] as const
+export const NAMES: Record<Who, string> = { mia: 'Mia', mama: 'Mama', brodersen: 'Hafenmeister Brodersen', jonas: 'Jonas, im Funk', tobi: 'Tobi, im Funk', fremd: 'Unbekannte Stimme', tobias: 'Tobi', karla: 'Karla', ole: 'Ole', luehrs: 'Frau Lührs', hinnerk: 'Hinnerk' }
+export const FLAGS = ['mama', 'sawBoat', 'locked', 'asked', 'shed', 'lamp', 'key', 'coil', 'contact', 'shadow', 'tobi', 'zettel', 'gap', 'bridge', 'panel', 'batt', 'cable', 'fDorf', 'fSteg', 'fBoot', 't1', 't2', 't3', 't4', 't5', 't6', 'secret', 'treff', 'karlaDabei', 'karte', 'oleDabei', 'stab', 'draht', 'roehre', 'kompass', 'antenne', 'pSteg', 'pMarkt', 'pBoot', 'artikel', 'ende2'] as const
 export type Flag = (typeof FLAGS)[number]
-export type Facts = Record<Flag, boolean> & { visits: number; sec: number }
-export const fresh = (): Facts => ({ ...(Object.fromEntries(FLAGS.map((f) => [f, false])) as Record<Flag, boolean>), visits: 0, sec: 0 })
+export type Facts = Record<Flag, boolean> & { visits: number; sec: number; sec2: number }
+export const fresh = (): Facts => ({ ...(Object.fromEntries(FLAGS.map((f) => [f, false])) as Record<Flag, boolean>), visits: 0, sec: 0, sec2: 0 })
 
 export const TALK = {
   mamaFirst: [
@@ -67,7 +68,7 @@ export const tapes = (f: Facts) => (['t1', 't2', 't3', 't4', 't5', 't6'] as cons
 
 /** Sagt nur, worum es geht. Wie es geht, verrät höchstens der Tipp im Buch. */
 export function goal(f: Facts) {
-  if (f.tobi) return 'Kapitel 1 geschafft. Fortsetzung folgt.'
+  if (f.tobi) return goal2(f)
   if (f.contact) return f.panel ? 'Bring die Rufanlage am Stationstor zum Laufen.' : 'Finde Jonas in der Horchstation.'
   if (f.coil) return 'Funke von einem Ort mit freier Sicht zur Station.'
   if (f.lamp && !f.key) return 'Bring Brodersen seine Öllampe.'
@@ -77,7 +78,7 @@ export function goal(f: Facts) {
 }
 /** Zwei Tipps je Schritt: erst ein Schubs, dann die Lösung. */
 export function hints(f: Facts): [string, string] {
-  if (f.tobi) return tapes(f) < 6 ? ['Jonas hat sechs Aufnahmen versteckt, drei hier und drei drüben.', 'Sie blinken schwach, oft ganz am Rand eines Ortes.'] : ['Mehr gibt es in Kapitel 1 nicht zu finden.', 'Wirklich nicht.']
+  if (f.tobi) return hints2(f)
   if (f.contact) {
     if (f.panel) {
       if (f.batt && f.cable) return ['Mia hat beide Teile.', 'Geh im Drüben zurück zum Tor der Horchstation.']
@@ -104,7 +105,7 @@ export function items(f: Facts): [string, string][] {
   if (f.coil) list.push(['Funkspule', 'Vom blauen Kutter, aus dem Drüben.'])
   if (f.batt && !f.tobi) list.push(['Batterie', 'Summt noch. Für die Rufanlage.'])
   if (f.cable && !f.tobi) list.push(['Kabel', 'Für die Rufanlage.'])
-  return list
+  return [...list, ...items2(f)]
 }
 export function notes(f: Facts): [string, string][] {
   const all: [boolean, string, string][] = [
@@ -124,5 +125,5 @@ export function notes(f: Facts): [string, string][] {
     [f.tobi, 'Nicht allein', 'Der Riegel ist zu hoch, das Schloss ist zu. Tobi bringt die anderen zum Baumhaus.'],
     [f.secret, 'Die zweite Stimme', 'Unter Jonas’ Aufnahmen funkt jemand aus Deichhaven. Im Herbst 1957.'],
   ]
-  return all.filter(([on]) => on).map(([, a, b]) => [a, b])
+  return [...all.filter(([on]) => on).map(([, a, b]) => [a, b] as [string, string]), ...notes2(f)]
 }

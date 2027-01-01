@@ -55,6 +55,19 @@
       #slots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px 0; }
       #slots div { display: flex; flex-direction: column; justify-content: space-between; min-height: 84px; background: #26365c; border-bottom: 6px solid #5b4634; border-radius: 4px; padding: 5px 3px 2px; font-size: 13px; text-align: center; line-height: 1.15; hyphens: auto; overflow-wrap: anywhere; }
       #slots div::after { content: attr(data-n); opacity: .6; } #slots b { color: #ffb347; min-height: 2.3em; } #slots .here { background: #37507f; }
+      #teamBtn { left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 126px); padding: 3px; width: 58px; height: 52px; }
+      #teamBtn img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      #dialog.plain { grid-template-columns: minmax(0, 1fr); }
+      #crew { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
+      #crew button { display: grid; gap: 4px; justify-items: center; padding: 10px 8px; border: 2px solid #3d4d7a; border-radius: 8px; background: #23304f; touch-action: manipulation; font-size: 13px; font-weight: 500; }
+      #crew .here { border-color: #ffb347; } #crew img { height: 74px; } #crew b { font-size: 16px; }
+      #tubeRow { display: flex; gap: 10px; justify-content: center; margin: 14px 0; }
+      #tubeRow button { flex: 1; max-width: 76px; height: 96px; border-radius: 38px 38px 8px 8px; border: 2px solid #6a7aa8; background: #1d2743; touch-action: manipulation; }
+      #tubeRow .on { background: radial-gradient(circle at 50% 45%, #fff0c0, #ffb347 45%, #7a3d12); border-color: #ffd591; }
+      .compass { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 16px; align-items: center; } #rose { width: 84px; height: 84px; border: 2px solid #ffb347; border-radius: 50%; position: relative; text-align: center; font-size: 13px; }
+      #needle { position: absolute; left: 39px; top: 8px; width: 4px; height: 64px; background: linear-gradient(#ffb347 50%, #4a5a88 50%); } #aimDeg { font: 700 26px ui-monospace, monospace; color: #ffb347; }
+      #chart svg { display: block; width: 100%; max-height: 46vh; background: #e6d7b4; border-radius: 6px; margin-top: 8px; }
+      #aim { width: 100%; height: 44px; accent-color: #ffb347; touch-action: pan-x; }
       #end .page { background: #101831; color: #f4ead2; text-align: center; width: min(480px, 100%); padding: 28px 24px; } #end .row { justify-content: center; } #end .main { background: #ffb347; color: #1a1408; border-color: #ffb347; }
       #say { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(360px, 42vw); background: rgba(11, 16, 32, .88); border: 2px solid rgba(160, 180, 220, .28); border-radius: 6px; padding: 9px 14px; font-weight: 500; font-size: 15px; text-align: center; opacity: 0; transition: opacity .35s; pointer-events: none; }
       #say.on { opacity: 1; }
@@ -72,6 +85,7 @@
     <div class="panel" id="radioBox"><span id="bars"><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:20px"></i></span><small id="note">Rauschen</small></div>
     <div class="panel" id="goal"></div>
     <button class="panel" id="bookBtn">Buch</button>
+    <button class="panel" id="teamBtn" aria-label="Figur wechseln" hidden><img id="teamFace" alt="" /></button>
     <div id="pad"><i id="knob"></i></div>
     <div id="say" role="status"></div>
     <button id="talk">Funken</button>
@@ -98,8 +112,32 @@
       <div class="page"><h1>Der Hafenkran</h1><div id="craneText" role="status"></div><div id="slots"></div>
         <div class="row"><button id="back">◀ 3 zurück</button><button id="fwd">2 vor ▶</button><button class="main" id="hook">Haken senken</button><button id="craneClose">Zurück</button></div></div>
     </div>
+    <div class="sheet gear" id="team" hidden>
+      <div class="page"><h1>Wer fährt?</h1><div id="crew"></div><div class="row"><button id="teamClose">Zurück</button></div></div>
+    </div>
+    <div class="sheet gear" id="tubes" hidden>
+      <div class="page"><h1>Hinnerks Radio</h1><div id="tubeText" role="status"></div><div id="tubeRow"></div><div class="row"><button id="tubeReset">Von vorn</button><button id="tubeClose">Zurück</button></div></div>
+    </div>
+    <div class="sheet gear" id="bearing" hidden>
+      <div class="page"><h1>Richtantenne</h1>
+        <div class="compass"><div id="rose">N<span id="needle"></span></div><div><div id="aimDeg">180° Süd</div><div class="meter"><div id="aimBar" style="height: 100%; width: 0; background: #ffb347"></div></div></div></div>
+        <div class="tune"><button id="aimDown" aria-label="2 Grad links">−</button><input id="aim" type="range" min="0" max="359" step="1" value="180" aria-label="Richtung" /><button id="aimUp" aria-label="2 Grad rechts">+</button></div>
+        <div id="aimTip" role="status"></div><div class="row"><button class="main" id="aimSet">Richtung merken</button><button id="aimClose">Zurück</button></div></div>
+    </div>
+    <div class="sheet gear" id="chart" hidden>
+      <div class="page"><h1>Oles Karte</h1><div id="chartText" role="status"></div>
+        <svg viewBox="0 0 320 210" role="img" aria-label="Karte mit drei Peillinien">
+          <path d="M-400 130 H0 Q80 112 170 122 T320 108 H720 V400 H-400Z" fill="#cdbb8c" /><path d="M-400 130 H0 Q80 112 170 122 T320 108 H720" fill="none" stroke="#7a6a42" stroke-width="3" />
+          <path d="M-400 60 Q-150 20 20 40 Q90 60 140 20 T310 55 Q500 80 720 40" fill="none" stroke="#9db2b8" stroke-width="5" />
+          <g stroke="#a8321e" stroke-width="2" stroke-dasharray="6 4"><path d="M250 150 L190 6" /><path d="M60 190 L221 6" /><path d="M100 70 L260 6" /></g>
+          <g fill="#2b2418" font-size="11" font-weight="600"><circle cx="250" cy="150" r="4" /><text x="258" y="160">Steg</text><circle cx="60" cy="190" r="4" /><text x="70" y="200">Kirche</text><circle cx="100" cy="70" r="4" /><text x="70" y="86">Boot</text></g>
+          <g fill="none" stroke="#1f4a66" stroke-width="2"><circle cx="150" cy="50" r="6" /><circle cx="150" cy="87" r="6" /><circle cx="225" cy="90" r="6" /><circle cx="200" cy="30" r="6" /></g>
+          <g fill="#1f4a66" font-size="11" font-weight="600"><text x="92" y="42">Sandbank</text><text x="162" y="98">Wrack</text><text x="236" y="94">Leuchtturm</text><text x="214" y="38">Pfahlkreis</text></g>
+        </svg>
+        <div class="row" id="marks"></div><div class="row"><button id="chartClose">Zurück</button></div></div>
+    </div>
     <div class="sheet" id="end" hidden>
-      <div class="page"><h1>Ende von Kapitel 1</h1><div>Mia weiß jetzt, wo Jonas ist. Und sie ist nicht mehr allein.</div><div id="endFacts" style="margin-top: 10px; color: #ffd591"></div><div class="row"><button class="main" id="endBtn">Weiter erkunden</button></div></div>
+      <div class="page"><h1 id="endTitle">Ende von Kapitel 1</h1><div id="endText">Mia weiß jetzt, wo Jonas ist. Und sie ist nicht mehr allein.</div><div id="endFacts" style="margin-top: 10px; color: #ffd591"></div><div class="row"><button class="main" id="endBtn">Weiter erkunden</button></div></div>
     </div>
     <script type="module" src="/src/pixel/main.ts"></script>
   </body>
