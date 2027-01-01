@@ -1,7 +1,7 @@
 // Ortsdaten der gemalten Schauplätze. Alle Angaben in Bildpunkten des Bildes (1672 × 941).
 import { GLITTER } from './glitter'
 export type P = readonly [number, number]
-export type PlaceId = 'dorf' | 'hafen'
+export type PlaceId = 'dorf' | 'hafen' | 'deich'
 export const W = 1672
 export const H = 941
 
@@ -15,7 +15,13 @@ export interface Place {
   /** Quelle des Funksignals. */
   signal: P
   /** Laternenkopf, Höhe des Lichtscheins auf der Straße, Fußpunkt. */
-  lamps: { head: P; base: number }[]
+  lamps: { head: P; base: number; road?: number }[]
+  /** Hohe Dinge mitten im Bild (Schilf): Ausschnitt und Fußlinie. */
+  reeds: { x: number; w: number; base: number }[]
+  /** Ohne Vordergrund am unteren Bildrand. */
+  open?: boolean
+  /** Nasses Pflaster, auf dem sich Mia spiegelt. */
+  wet?: (x: number, y: number) => boolean
   /** Fenster und andere warme Lichter: Mitte und Lichtradius. */
   lights: readonly (readonly [number, number, number])[]
   chimneys: P[]
@@ -35,6 +41,7 @@ export const PLACES: Record<PlaceId, Place> = {
     ],
     right: 'hafen',
     signal: [906, 430],
+    reeds: [],
     lamps: [{ head: [1102, 476], base: 671 }],
     lights: [
       [115, 408, 46], [49, 520, 46], [153, 515, 32], [533, 422, 50], [395, 522, 52], [532, 515, 34], [689, 522, 52], [1181, 414, 46],
@@ -53,6 +60,7 @@ export const PLACES: Record<PlaceId, Place> = {
     ],
     left: 'dorf',
     signal: [848, 240],
+    reeds: [],
     lamps: [{ head: [297, 478], base: 674 }, { head: [1092, 480], base: 674 }],
     lights: [
       [22, 506, 46], [358, 537, 42], [473, 537, 34], [596, 537, 42], [1041, 543, 34], [1167, 546, 56], [1310, 540, 34], [1444, 546, 56],
@@ -63,10 +71,29 @@ export const PLACES: Record<PlaceId, Place> = {
     flood: false,
     glitter: GLITTER,
   },
+  deich: {
+    name: 'Deichvorland',
+    walk: [[-20, 530], [1552, 530], [1552, 645], [1600, 645], [1600, 960], [-20, 960]],
+    signal: [1462, 532],
+    reeds: [{ x: 8, w: 330, base: 792 }, { x: 370, w: 352, base: 792 }, { x: 946, w: 342, base: 792 }, { x: 1316, w: 342, base: 792 }],
+    open: true,
+    wet: (x, y) => y < 622 || (x > 765 && x < 908),
+    lamps: [{ head: [1355, 342], base: 0, road: 565 }],
+    lights: [[1251, 179, 44], [1402, 267, 44], [1495, 267, 40]],
+    chimneys: [],
+    depth: [800, 530, 0.84],
+    flood: true,
+    glitter: [],
+  },
 }
 /** Der blaue Kutter: wo es glimmt und ab welcher Höhe auf dem Steg Mia ihn erreicht. */
 export const BOAT: P = [548, 226]
 export const PIER_Y = 345
+/** Deichtor im Dorf und Stationstor im Vorland. */
+export const DIKE_GATE_Y = 438
+export const atStation = (x: number, y: number) => x > 1310 && y < 585
+/** Weg vom Vorland zurück durchs Deichtor. */
+export const onLane = (x: number) => x > 735 && x < 935
 /** Leuchtfeuer auf der Mole. */
 export const BEACONS = [{ at: [390, 76] as P, red: false }, { at: [1514, 64] as P, red: true }]
 

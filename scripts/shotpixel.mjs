@@ -35,6 +35,14 @@ check('Spule gefunden', (await at()).spule, await text('goal')); await shot('8-s
 await page.reload(); await page.waitForFunction('window.pixelTest'); check('Spielstand nach Neuladen', (await at()).spule && (await at()).ort === 'hafen' && (await at()).drueben === 1)
 await go('ArrowUp', 'pixelTest.s.y < 250'); await page.keyboard.press('Space'); await page.waitForTimeout(500); check('Jonas antwortet', (await at()).kontakt, await text('say')); await shot('9-jonas')
 await page.evaluate('pixelTest.save.vars.tide = 0.2179'); await page.waitForTimeout(3500); check('Flut holt Mia zurück', !(await at()).drueben)
+// Durchs Deichtor ins Vorland.
+await go('ArrowDown', 'pixelTest.s.y > 740'); await put(200, 745); await go('ArrowLeft', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); await put(906, 640)
+await go('ArrowUp', "pixelTest.story.place === 'deich' && !pixelTest.fade.dir"); await page.waitForTimeout(900); check('Dorf → Deichvorland', (await at()).ort === 'deich', await text('goal')); await shot('12-deich')
+await put(545, 745); await page.waitForTimeout(1200); await shot('13-schilf'); await put(545, 830); await page.waitForTimeout(600); await shot('14-vor-schilf')
+await put(1200, 575); await go('ArrowRight', 'pixelTest.s.x > 1440'); await shot('15-stationstor'); await page.click('#talk'); await page.evaluate('document.activeElement.blur()'); await page.waitForTimeout(300); check('Tobi meldet sich', await page.evaluate('pixelTest.story.tobi'), await text('goal'))
+await page.evaluate('pixelTest.save.vars.tide = 0.9'); await page.keyboard.press('Space'); await page.waitForTimeout(2600); check('Am Stationstor ins Drüben', (await at()).drueben === 1); await put(1160, 745); await page.waitForTimeout(1200); await shot('16-deich-drueben')
+await put(836, 860); await go('ArrowDown', "pixelTest.story.place === 'dorf' && !pixelTest.fade.dir"); check('Deichvorland → Dorf', (await at()).ort === 'dorf')
+await page.evaluate('pixelTest.save.vars.tide = 0.2179'); await page.waitForTimeout(3500)
 await put(1085, 668); await page.waitForTimeout(1200); await shot('10-laterne')
 await put(500, 745); const x0 = (await at()).x
 await page.mouse.move(150, 280); await page.mouse.down(); await page.mouse.move(210, 282, { steps: 4 }); await page.waitForTimeout(1200); await page.mouse.up()

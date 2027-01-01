@@ -86,22 +86,44 @@ for place, c in PLACES.items():
         save(np.dstack([img, foreground(img, c, world == 'drueben')])[620:], f'{place}_vorn_{world}')
         for i, (cx, dy) in enumerate(c['lamps']):
             save(np.dstack([img, lamp(cx, dy)])[430:690, cx - 22:cx + 23], f'{place}_laterne{i}_{world}')
-hier = scene('dorfstrasse')
+# Deichvorland: kein Vordergrund, dafür vier Schilfinseln mitten in der Szene zum Verstecken.
+REED = [
+    [(8, 792), (20, 700), (45, 640), (100, 612), (190, 592), (292, 608), (332, 690), (338, 765), (325, 802), (150, 808), (20, 802)],
+    [(370, 792), (390, 700), (440, 628), (520, 595), (612, 595), (702, 648), (722, 690), (720, 782), (690, 805), (420, 805)],
+    [(946, 792), (950, 700), (980, 638), (1060, 612), (1150, 595), (1192, 612), (1277, 658), (1288, 765), (1270, 802), (1000, 808)],
+    [(1316, 782), (1336, 690), (1390, 638), (1500, 592), (1592, 608), (1658, 660), (1658, 782), (1630, 802), (1380, 808)],
+]
+deich, deich_d = scene('deich'), scene('deich_drueben')
+save(deich, 'deich_hier'); save(deich_d, 'deich_drueben')
+for i, pts in enumerate(REED):
+    m = np.full((H, W), cv2.GC_BGD, np.uint8)
+    poly(m, pts, cv2.GC_PR_FGD)
+    cx, cy = np.mean([p[0] for p in pts]), 760
+    poly(m, [(cx + (x - cx) * .8, cy + (y - cy) * .55) for x, y in pts], cv2.GC_FGD)
+    cv2.grabCut(deich[..., ::-1].copy(), m, None, np.zeros((1, 65)), np.zeros((1, 65)), 6, cv2.GC_INIT_WITH_MASK)
+    a = ((m == cv2.GC_FGD) | (m == cv2.GC_PR_FGD)).astype(np.uint8)
+    x0 = min(p[0] for p in pts); x1 = max(p[0] for p in pts)
+    for world, img, mask in (('hier', deich, a), ('drueben', deich_d, cv2.dilate(a, np.ones((3, 3), np.uint8)))):
+        save(np.dstack([img, mask * 255])[590:810, x0:x1], f'deich_schilf{i}_{world}')
 
-# Watt: Fläche, die bei Flut voll Wasser steht (ohne Baum, Schafe, Pfosten und Station).
-r, g, b = (hier[..., i].astype(int) for i in range(3))
-watt = ((b > r + 18) & (b > 75)).astype(np.uint8)
-watt[205:] = 0; watt[:, 1180:] = 0
-watt = cv2.morphologyEx(watt, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) * 255.0
-watt *= np.clip((np.arange(H) - 25) / 60, 0, 1)[:, None] * np.clip((1180 - np.arange(W)) / 160, 0, 1)[None]
-flood = np.zeros((H, W, 3), np.uint8)
-rng = np.random.default_rng(4)
-t = np.clip(np.arange(H) / 205, 0, 1)[:, None, None]
-flood[:] = (np.array([92, 116, 172]) * (1 - t) + np.array([62, 84, 140]) * t).astype(np.uint8)
-for _ in range(900):  # kleine Wellenstriche
-    y = int(rng.integers(40, 200)) // 2 * 2; x = int(rng.integers(0, 1160)); w = int(rng.integers(6, 12 + y // 6))
-    flood[y:y + 2, x:x + w] = (118, 146, 204) if rng.random() < .6 else (50, 70, 122)
-save(np.dstack([flood, watt.astype(np.uint8)])[:206, :1180], 'dorf_flut')
+# Watt: Fläche, die bei Flut voll Wasser steht (ohne Bäume, Schafe, Pfosten und Station).
+def flood(img, name, bottom, right, soft):
+    r, g, b = (img[..., i].astype(int) for i in range(3))
+    watt = ((b > r + 18) & (b > 75)).astype(np.uint8)
+    watt[bottom:] = 0; watt[:, right:] = 0
+    watt = cv2.morphologyEx(watt, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) * 255.0
+    watt *= np.clip((np.arange(H) - 25) / 60, 0, 1)[:, None] * np.clip((right - np.arange(W)) / 160, 0, 1)[None]
+    watt *= np.clip((bottom - np.arange(H)) / soft, 0, 1)[:, None]
+    sea = np.zeros((H, W, 3), np.uint8)
+    rng = np.random.default_rng(4)
+    t = np.clip(np.arange(H) / bottom, 0, 1)[:, None, None]
+    sea[:] = (np.array([92, 116, 172]) * (1 - t) + np.array([62, 84, 140]) * t).astype(np.uint8)
+    for _ in range(900 * bottom // 205):  # kleine Wellenstriche
+        y = int(rng.integers(40, bottom - 5)) // 2 * 2; x = int(rng.integers(0, right - 20)); w = int(rng.integers(6, 12 + y // 6))
+        sea[y:y + 2, x:x + w] = (118, 146, 204) if rng.random() < .6 else (50, 70, 122)
+    save(np.dstack([sea, watt.astype(np.uint8)])[:bottom + 1, :right], name)
+flood(scene('dorfstrasse'), 'dorf_flut', 205, 1180, 1)
+flood(deich, 'deich_flut', 440, 1000, 50)
 
 # Hafenwasser: Stellen ohne Boote, Steg und Poller, an denen Lichter glitzern dürfen.
 q = scene('hafen').astype(int)

@@ -46,7 +46,7 @@ Herbst 1987, Deichhaven an der Nordsee: Mia hört ihren verschwundenen Bruder Jo
 |---|---|---|---|
 | 1 | Dorfstraße | 1 | fertig |
 | 2 | Hafen | 1 | fertig |
-| 3 | Deichvorland | 1 | offen |
+| 3 | Deichvorland | 1 | fertig |
 | 4 | Marktplatz | 2 | offen |
 | 5 | Krähenholz mit Baumhaus | 2 | offen |
 | 6 | Schrottplatz | 2 | offen |
@@ -58,7 +58,7 @@ Herbst 1987, Deichhaven an der Nordsee: Mia hört ihren verschwundenen Bruder Jo
 | 12 | Stationsräume | 5 | offen |
 | 13 | Bunker | 5 | offen |
 
-Jeder Ort braucht zwei deckungsgleiche Bilder (hier und drüben): 26 insgesamt, 4 sind fertig, 22 offen.
+Jeder Ort braucht zwei deckungsgleiche Bilder (hier und drüben): 26 insgesamt, 6 sind fertig, 20 offen.
 
 ## 5. Kapitel
 
@@ -72,7 +72,7 @@ Orte: Dorfstraße, Hafen, Deichvorland.
 5. **Die Spule.** Der Kutter liegt nur drüben trocken. Mit dem Schlüssel kommt Mia ins Steuerhaus. (Fund gebaut, Schlüssel offen)
 6. **Jonas antwortet.** Vom Stegende hört sie ihn klar: Er ist in der Horchstation. Das Deichtor lässt sich jetzt öffnen. (Antwort gebaut)
 7. **Im Deichvorland.** Erste Schatten. Mia lernt: Lampe aus, hinter Buhnen und Schilf warten, mit der Öllampe weglocken. Am Weg liegt Jonas’ Fahrrad. *Lernt: schleichen, ablenken.*
-8. **Der Zaun.** Das Stationstor ist verriegelt, der Riegel zu hoch. Jonas: „Komm nicht allein.“ Aus dem Funk meldet sich Tobi, der alles mitgehört hat. **Ende Kapitel 1.**
+8. **Der Zaun.** Das Stationstor ist verriegelt, der Riegel zu hoch. Jonas: „Komm nicht allein.“ Aus dem Funk meldet sich Tobi, der alles mitgehört hat. **Ende Kapitel 1.** (gebaut)
 
 ### Kapitel 2 – Die Freunde
 Orte neu: Marktplatz, Krähenholz, Schrottplatz.
