@@ -166,3 +166,34 @@ save(np.clip(dusk, 0, 255).astype(np.uint8), 'mia', 92)
 grey = m[..., :3] @ (.3, .59, .11)
 cold = m.copy(); cold[..., :3] = (m[..., :3] * .45 + grey[..., None] * .55) * (.68, .80, .98)
 save(np.clip(cold, 0, 255).astype(np.uint8), 'mia_drueben', 92)
+
+# Bewohner, Schatten und Köpfe für Gespräche.
+def shrink(c, height):
+    k = height / c.shape[0]
+    p = c.astype(float); p[..., :3] *= p[..., 3:] / 255
+    s = cv2.resize(p, (round(c.shape[1] * k), height), interpolation=cv2.INTER_AREA)
+    a = np.clip(s[..., 3:] / 255, 1e-4, 1); s[..., :3] = np.clip(s[..., :3] / a, 0, 255)
+    return s
+def box(c, limit=120):
+    m = c[..., 3] > limit
+    ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
+    return c[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+def tone(s, rgb):
+    s = s.copy(); s[..., :3] *= rgb
+    return np.clip(s, 0, 255).astype(np.uint8)
+folk = np.array(Image.open(SRC / 'mama_brodersen.png').convert('RGBA'))
+folk[folk[..., 3] < 40] = 0
+half = folk.shape[1] // 2
+for name, c in (('mama', box(folk[:, :half])), ('brodersen', box(folk[:, half:]))):
+    save(tone(shrink(c, 270), (.84, .84, .95)), name, 92)
+    top = c[:round(c.shape[0] * .36)]
+    save(tone(shrink(box(top), 112), (1, 1, 1)), f'kopf_{name}', 92)
+mia_head = np.array(Image.open(SRC / 'mia_vorn_hinten.png').convert('RGBA'))[38:186, 100:262]
+save(tone(shrink(mia_head, 112), (1, 1, 1)), 'kopf_mia', 92)
+ghost = np.array(Image.open(SRC / 'schatten.png').convert('RGBA'))
+ghost[ghost[..., 3] < 24] = 0
+step = ghost.shape[1] / 4
+rows = np.flatnonzero((ghost[..., 3] > 160).sum(1) > 4)
+frames = [shrink(ghost[rows[0]:rows[-1] + 1, round(step * i):round(step * (i + 1))], 440) for i in range(4)]
+save(tone(np.concatenate([f[:, :min(x.shape[1] for x in frames)] for f in frames], 1), (.5, .58, .72)), 'schatten', 90)
+print('Schatten: Feldbreite', min(x.shape[1] for x in frames), 'Höhe 440')

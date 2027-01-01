@@ -69,7 +69,7 @@ Orte: Dorfstraße, Hafen, Deichvorland.
 2. **Das Signal.** Die Stimme führt zum Deichtor. Bei Flut ist sie zu schwach. *Lernt: Funk, Gezeiten.* (gebaut)
 3. **Erster Übergang.** Bei Ebbe kippt die Welt. Jonas: Sie braucht eine Spule vom blauen Kutter. (gebaut)
 4. **Brodersens Logbuch.** Hier erzählt der Hafenmeister von Lichtern im Watt. Er gibt den Kutterschlüssel heraus, wenn Mia ihm seine Öllampe bringt. Sie hängt im Netzschuppen, dessen Tür hier klemmt. Drüben ist sie aufgebrochen: einmal dort öffnen, dann geht sie auch hier auf. *Lernt: zwei Welten, ein Schloss.*
-5. **Die Spule.** Der Kutter liegt nur drüben trocken. Mit dem Schlüssel kommt Mia ins Steuerhaus. (Fund gebaut, Schlüssel offen)
+5. **Die Spule.** Der Kutter liegt nur drüben trocken. Mit dem Schlüssel kommt Mia ins Steuerhaus. (gebaut)
 6. **Jonas antwortet.** Vom Stegende hört sie ihn klar: Er ist in der Horchstation. Das Deichtor lässt sich jetzt öffnen. (Antwort gebaut)
 7. **Im Deichvorland.** Erste Schatten. Mia lernt: Lampe aus, hinter Buhnen und Schilf warten, mit der Öllampe weglocken. Am Weg liegt Jonas’ Fahrrad. *Lernt: schleichen, ablenken.*
 8. **Der Zaun.** Das Stationstor ist verriegelt, der Riegel zu hoch. Jonas: „Komm nicht allein.“ Aus dem Funk meldet sich Tobi, der alles mitgehört hat. **Ende Kapitel 1.** (gebaut)
@@ -105,10 +105,10 @@ Orte neu: Stationsräume, Bunker.
 | Baustein | Für Kapitel | Stand |
 |---|---|---|
 | Fahren, Verdecken, Ortswechsel, zwei Welten, Gezeiten, Funk, Spielstand | 1 | fertig |
-| Bewohner und Gespräche | 1 | offen |
-| Gegenstände und Notizbuch | 1 | offen |
-| Schatten, Verstecke, Lampe an/aus, Köder | 1 | offen |
-| Geräusche: Wind, Möwen, Fahrrad, Funkrauschen | 1 | offen |
+| Bewohner und Gespräche | 1 | fertig |
+| Gegenstände und Notizbuch | 1 | fertig |
+| Schatten, Verstecke, Lampe an/aus, Köder | 1 | fertig |
+| Geräusche: Wind, Möwen, Fahrrad, Funkrauschen | 1 | fertig |
 | Figurenwechsel und Fähigkeiten, Pinnwand | 2 | offen |
 | Frequenzen einstellen | 2 | offen |
 | Karte und Schnellreise | 3 | offen |
@@ -121,8 +121,8 @@ Musik bleibt vorerst weg.
 | Bild | Kapitel |
 |---|---|
 | Mia auf dem Rad | fertig |
-| Mama, Brodersen | 1 |
-| Schatten, vier Schritte seitlich | 1 |
+| Mama, Brodersen | fertig |
+| Schatten, vier Schritte seitlich | fertig |
 | Tobi, Karla, Ole auf dem Rad (Seite, vorn, hinten) | 2 |
 | Frau Lührs, Svenja, Svenjas Auto | 2 und 3 |
 | Alle vier Kinder zu Fuß für Innenräume, Jonas | 5 |

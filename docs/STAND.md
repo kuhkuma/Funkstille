@@ -15,25 +15,26 @@ Norddeutsches Küstendorf als 2D-Pixel-Art, schräg von oben, aus ganzen gemalte
 ## Pixel-Fassung
 - Seite `pixel.html`, Code in `src/pixel/` (Orte in `scene.ts`), Gezeiten aus dem Hauptspiel (`src/systems/tide.ts`).
 - Quellbilder in `assets/pixel-test/`, Aufbereitung mit `python3 scripts/pixel-assets.py` (Ergebnis in `public/pixel-test/`).
-- Drei Orte: Dorfstraße, Hafen und Deichvorland, jeweils auch im Drüben. Wechsel über den Bildrand oder durchs Deichtor.
-- Im Deichvorland verdecken vier Schilfinseln Mia vollständig (Verstecke für die geplanten Schatten).
-- Vorläufiges Ende: Am Stationstor meldet sich Tobi per Funk.
-- Mia fährt frei über Straße, Wege und Steg (Touch-Stick, Pfeiltasten, WASD). Dächer, Hecken und Laternen verdecken sie.
-- Bei Ebbe wechselt „Funken“ am Deichtor ins Drüben und zurück. Kommt die Flut, kehrt Mia von selbst zurück.
-- Erstes Rätsel: Die Funkspule liegt auf dem blauen Kutter, der nur im Drüben trocken liegt. Danach reicht das Signal bis ans Stegende, dort meldet sich Jonas aus der Horchstation.
-- Zielanzeige, automatisches Speichern im Browser, „Neu“ mit Rückfrage.
+- **Kapitel 1 ist komplett spielbar.** Drei Orte (Dorfstraße, Hafen, Deichvorland), jeweils auch im Drüben.
+- Mia fährt frei (Touch-Stick, Pfeiltasten, WASD). Große Taste oder Leertaste: Aktion. F Licht, Q Öllampe, N Buch.
+- Gespräche mit Mama, Brodersen, Jonas und Tobi (`story.ts`), Notizbuch mit Gegenständen und Hinweisen, Zielanzeige.
+- Rätsel: Netzschuppen drüben öffnen, Öllampe hier holen, Schlüssel von Brodersen, Spule vom Kutter.
+- Funkorte zum Wechseln: Deichtor, Stegende (nach dem ersten Übergang), Ruderboot im Vorland.
+- Zwei Schatten im Vorland (`ghosts.ts`): Lampe ausschalten, im Schilf verstecken oder mit der Öllampe weglocken. Wer erwischt wird, steht wieder am Deich.
+- Geräusche komplett im Browser erzeugt (`audio.ts`), abschaltbar im Buch. Keine Musik.
+- Automatisches Speichern; ältere Spielstände werden übernommen.
 
-Letzte Änderungen: Deichvorland als dritter Ort; davor Spielkonzept für fünf Kapitel; davor Hafen, Ortswechsel, Rätsel, Zielanzeige und Spielstand.
+Letzte Änderungen: Gespräche, Notizbuch, vollständiges Hafenrätsel, Schatten, Geräusche, Kapitelende.
 
 Bekannte Einschränkungen:
-- Kein Ton.
-- Auf einem echten Handy noch nicht gemessen.
+- Auf einem echten Handy noch nicht gemessen; Klang nur technisch geprüft, nicht angehört.
+- Schwierigkeit und Spielzeit sind noch nicht mit Menschen getestet.
 - Fahrflächen, Lichter und Masken sind je Bild von Hand gesetzt.
 - Der Weg aufs Schiff ist nur als Abblende mit Text gelöst.
 
 Prüfung: `npm run build`, dann `node scripts/shotpixel.mjs` (spielt das Rätsel komplett durch, Bilder in `docs/screens/pixel-*.jpg`). Letzter Lauf: bestanden.
 
-Nächste Schritte: Kapitel 1 fertigstellen (siehe `docs/KONZEPT.md`, Bild-Prompts in `docs/BILDER.md`): Bewohner und Gespräche, Gegenstände und Notizbuch, Schatten, Geräusche.
+Nächste Schritte: Familientest von Kapitel 1, danach Kapitel 2 (Marktplatz, Krähenholz, Schrottplatz; Tobi, Karla und Ole).
 
 ## 3D-Spiel (unverändert spielbar)
 - Alle 5 Kapitel in Kurzfassung, Speichern in 3 Plätzen, Touch und Tastatur.

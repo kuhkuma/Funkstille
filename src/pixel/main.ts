@@ -1,7 +1,10 @@
 // Funkstille – Pixel-Fassung: gemalte Schauplätze schräg von oben, unabhängig vom 3D-Spiel.
 import { advance, read, waitForEbb } from '../systems/tide'
 import type { Save } from '../core/types'
-import { BEACONS, BOAT, DIKE_GATE_Y, H, PIER_Y, PLACES, W, atStation, inside, onLane, sizeAt, type PlaceId } from './scene'
+import { BEACONS, BOAT, DIKE_GATE_Y, FOLK, H, PIER_Y, PLACES, SHED, W, atStation, inReed, inside, onLane, sizeAt, type PlaceId } from './scene'
+import { FLAGS, NAMES, TALK, fresh, goal, items, notes, type Line } from './story'
+import { roam, spawn, type Lure } from './ghosts'
+import * as audio from './audio'
 
 const el = (id: string) => document.getElementById(id)!
 const canvas = el('c') as HTMLCanvasElement
@@ -12,9 +15,12 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 // Nur die Felder, die die Gezeiten des Hauptspiels brauchen. Start kurz vor Ebbe.
 const save = { time: 715, world: 'deichhaven', flags: {}, vars: { tide: 0.735 } } as unknown as Save
-const s = { x: 520, y: 760, vx: 0, vy: 0, look: 0, flip: 1, pedal: 0, there: 0, target: 0, signal: 0, t: 0, camX: 0, camY: 0, edge: 0 }
+const s = { x: 400, y: 760, vx: 0, vy: 0, look: 0, flip: 1, pedal: 0, there: 0, target: 0, signal: 0, t: 0, camX: 0, camY: 0, edge: 0, light: true }
 /** Fortschritt; wird zusammen mit Ort und Gezeiten gespeichert. */
-const story = { place: 'dorf' as PlaceId, visits: 0, sawBoat: false, coil: false, contact: false, tobi: false }
+const story = { place: 'dorf' as PlaceId, ...fresh() }
+let ghosts = spawn()
+let lure: Lure | null = null
+let danger = 0
 let place = PLACES.dorf
 /** Abblende: wächst bis 1, führt dann `then` aus und blendet wieder auf. */
 const fade = { v: 0, dir: 0, hold: 0, then: null as null | (() => void) }
@@ -39,7 +45,11 @@ const MOVE: Record<string, [number, number]> = {
 }
 addEventListener('keydown', (e) => {
   if (MOVE[e.code]) { keys.add(e.code); e.preventDefault() }
-  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') && !e.repeat && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); talk() }
+  if ((e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') && !e.repeat && !(document.activeElement instanceof HTMLButtonElement)) { e.preventDefault(); act() }
+  if (e.code === 'KeyF' && !e.repeat) toggleLight()
+  if (e.code === 'KeyQ' && !e.repeat) placeLure()
+  if (e.code === 'KeyN' && !e.repeat) book(el('book').hidden)
+  if (e.code === 'Escape') book(false)
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => { keys.clear(); endStick() })
@@ -62,7 +72,12 @@ canvas.addEventListener('pointermove', (e) => {
   showPad(stick.x0, stick.y0, stick.x, stick.y)
 })
 for (const n of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(n, (e) => e.pointerId === stick.id && endStick())
-el('talk').addEventListener('click', talk)
+// Nach dem Tippen den Fokus lösen, damit Leertaste und Enter wieder der Aktion gehören.
+const tap = (id: string, run: () => void) => el(id).addEventListener('click', () => { run(); (document.activeElement as HTMLElement | null)?.blur() })
+tap('talk', act); tap('lamp', toggleLight); tap('lure', placeLure); tap('bookBtn', () => book(true)); tap('close', () => book(false))
+tap('sound', () => { put('sound', audio.toggle() ? 'Ton: an' : 'Ton: aus') })
+el('dialog').addEventListener('click', next)
+for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => audio.wake())
 el('tide').addEventListener('click', () => {
   if (read(save).ebbe) return say('Es ist Ebbe. Der Weg am Deich ist offen.')
   waitForEbb(save); say('Mia wartet, bis das Wasser abläuft.')
@@ -71,49 +86,129 @@ el('tide').addEventListener('click', () => {
 let sayTimer = 0
 function say(text: string, seconds = 4) { el('say').textContent = text; el('say').classList.add('on'); sayTimer = seconds }
 
-/** Auf dem Steg neben dem Kutter, solange die Spule fehlt. */
-const atBoat = () => story.place === 'hafen' && s.y < PIER_Y && !story.coil
-const atLock = () => story.place === 'deich' && !story.tobi && atStation(s.x, s.y)
-function talk() {
-  if (fade.dir || Math.abs(s.target - s.there) > 0.02) return
-  if (atBoat()) return look()
-  if (atLock()) {
-    story.tobi = true; store()
-    return say('Eine schwere Kette. Da knackt das Funkgerät: „Hier ist Tobi! Ich hab alles mitgehört. Allein schaffst du das nie. Warte auf uns!“', 10)
-  }
-  if (s.signal < 0.8) return say(story.contact ? 'Zu leise. Näher an der Station, am Deichtor oder auf dem Steg geht es.' : story.coil ? 'Zu leise. Am Ende des Stegs ist freie Sicht zur Station.' : s.target ? 'Nur Rauschen. Am Deichtor war die Stimme klar.' : 'Nur Rauschen. Vielleicht ist das Signal am Deich besser.')
-  if (story.place === 'hafen' && !story.contact) {
-    story.contact = true; store()
-    return say('„Mia! Jetzt höre ich dich klar. Ich bin in der Horchstation. Komm nicht allein!“', 9)
-  }
-  if (!s.target && !read(save).ebbe) return say('„… warte … das Wasser … bei Ebbe …“')
-  s.target = s.target ? 0 : 1
-  save.world = (s.target ? 'drueben' : 'deichhaven') as Save['world']
-  if (s.target) {
-    story.visits++
-    say(story.coil ? 'Das Drüben. Ganz still.' : '„Mia? Ich höre dich kaum … du brauchst eine Spule … auf dem blauen Kutter im Hafen …“', 8)
-  } else say('Die Lichter sind wieder an.')
-  store()
+// ---------- Gespräche ----------
+let lines: readonly Line[] = [], after: null | (() => void) = null
+const talking = () => lines.length > 0
+const paused = () => talking() || !el('book').hidden || !el('end').hidden
+function speak(what: readonly Line[], then: null | (() => void) = null) {
+  lines = what; after = then; sayTimer = 0; el('say').classList.remove('on'); endStick(); keys.clear(); showLine()
 }
-function look() {
+function showLine() {
+  el('dialog').hidden = !talking(); document.body.classList.toggle('talk', talking())
+  if (!talking()) return
+  const [who, text] = lines[0], radio = who === 'jonas' || who === 'tobi'
+  const face = el('face') as HTMLImageElement
+  face.hidden = radio; el('waves').hidden = !radio
+  if (!radio) face.src = `pixel-test/kopf_${who}.webp`
+  el('who').textContent = NAMES[who]; el('line').textContent = text
+}
+function next() {
+  if (!talking()) return
+  lines = lines.slice(1); audio.fx.next(); showLine()
+  if (!talking()) { const f = after; after = null; f?.() }
+}
+function gain(flag: (typeof FLAGS)[number], text: string, seconds = 6) { story[flag] = true; audio.fx.found(); store(); say(text, seconds) }
+
+// ---------- Aktionen ----------
+/** Was der große Knopf gerade tut; `hot` hebt ihn hervor. */
+function action(): { label: string; hot: boolean; run: () => void } {
+  const near = (x: number, y: number, r: number) => Math.hypot(s.x - x, (s.y - y) * 1.2) < r
+  const there = !!s.target
+  if (!there) for (const f of FOLK) if (f.place === story.place && near(f.x, f.y, 105)) return { label: 'Reden', hot: true, run: f.who === 'mama' ? mama : brodersen }
+  if (story.place === 'hafen') {
+    if (near(SHED[0], SHED[1], 72) && (there ? !story.shed : !story.lamp)) return { label: 'Tür', hot: true, run: shed }
+    if (!story.coil && s.y < PIER_Y && s.y > 286) return { label: 'Umsehen', hot: true, run: boat }
+  }
+  if (story.place === 'deich' && !story.tobi && atStation(s.x, s.y)) return { label: there ? 'Rufen' : 'Umsehen', hot: true, run: station }
+  const clear = s.signal >= 0.8
+  return { label: 'Funken', hot: clear && (read(save).ebbe || there || (story.coil && !story.contact)), run: radio }
+}
+function act() {
+  if (talking()) return next()
+  if (paused() || fade.dir || Math.abs(s.target - s.there) > 0.02) return
+  action().run()
+}
+function mama() {
+  speak(!story.mama ? TALK.mamaFirst : story.tobi ? TALK.mamaEnd : TALK.mamaLater, () => { if (!story.mama) { story.mama = true; store(); say('Jonas’ Funkgerät eingesteckt. Was Mia herausfindet, steht im Buch.', 5) } })
+}
+function brodersen() {
+  if (story.key) return speak(TALK.brodersenLater)
+  if (story.lamp) return speak(TALK.brodersenKey, () => gain('key', 'Kutterschlüssel bekommen. Die Öllampe darf Mia behalten.'))
+  if (story.asked) return speak(TALK.brodersenWait)
+  if (!story.visits) return speak(TALK.brodersenFirst)
+  speak(TALK.brodersenAsk, () => { story.asked = true; store() })
+}
+function shed() {
+  if (s.target) { audio.fx.door(); return gain('shed', 'Hier hält nur ein morscher Riegel. Mia drückt ihn weg. Ganz weit entfernt knarrt eine zweite Tür …', 7) }
+  if (!story.shed) return say(story.visits ? 'Die Tür klemmt fest. Ob sie im Drüben auch zu ist?' : 'Der Netzschuppen. Die Tür klemmt fest.', 5)
+  gain('lamp', 'Die Tür steht offen! Drinnen hängt Brodersens alte Öllampe.')
+}
+function boat() {
   story.sawBoat = true
   if (!s.target) return say(story.visits ? 'Der blaue Kutter schwimmt zu weit draußen. Im Drüben liegt der Hafen trocken …' : 'Der blaue Kutter schaukelt im Wasser. Da kommt Mia nicht hin.', 6)
-  blackout(() => {
-    story.coil = true; store()
-    say('Mia klettert über den trockenen Schlick und findet im Steuerhaus eine Funkspule. Das Signal reicht jetzt viel weiter!', 9)
-  }, 0.9)
+  if (!story.key) { story.locked = true; store(); return say('Mia klettert über den Schlick an Bord. Das Steuerhaus ist abgeschlossen. Auf einem Schild steht: Hafenmeister.', 8) }
+  blackout(() => gain('coil', 'Der Schlüssel passt! Im Steuerhaus findet Mia eine Funkspule. Das Signal reicht jetzt viel weiter.', 8), 0.9)
 }
-function goal() {
-  if (story.tobi) return 'Tobi und die anderen kommen. Fortsetzung folgt.'
-  if (story.contact) return story.place === 'deich' ? 'Sieh dir das Tor der Horchstation an.' : 'Fahr durchs Deichtor zur Horchstation.'
-  if (story.coil) return 'Funke vom Ende des Stegs.'
-  if (story.visits) return s.target ? 'Hol die Spule vom blauen Kutter im Hafen.' : 'Im Drüben liegt der Kutter trocken. Geh bei Ebbe ans Deichtor.'
-  return 'Folge dem Funksignal.'
+function station() {
+  if (!s.target) return say('Eine schwere Kette. Drinnen brennt Licht, aber niemand antwortet. Jonas ist auf der anderen Seite.', 7)
+  speak(TALK.ending, () => { story.tobi = true; store(); audio.fx.found(); el('end').hidden = false })
+}
+tap('endBtn', () => { el('end').hidden = true })
+/** Funken: An den Funkorten kippt bei Ebbe die Welt – und an derselben Stelle zurück. */
+function radio() {
+  if (s.signal < 0.8) return say(story.place === 'deich' ? 'Nur Rauschen. Beim alten Ruderboot links am Weg ist es klarer.' : story.place === 'hafen' ? (story.visits ? 'Zu leise. Am Ende des Stegs ist es klarer.' : 'Nur Rauschen. Vielleicht ist das Signal am Deich besser.') : 'Nur Rauschen. Am Deichtor ist es klarer.')
+  if (story.place === 'hafen' && story.coil && !story.contact) return speak(TALK.jonasClear, () => { story.contact = true; store(); say('Das Deichtor im Dorf ist jetzt offen.', 5) })
+  if (!s.target && !read(save).ebbe) return say('„… warte … das Wasser … bei Ebbe …“')
+  s.target = s.target ? 0 : 1; audio.fx.cross()
+  save.world = (s.target ? 'drueben' : 'deichhaven') as Save['world']
+  if (s.target) { story.visits++; ghosts = spawn(); if (story.visits === 1) pending = TALK.jonasFirst; else say('Das Drüben. Ganz still.') }
+  else { lure = null; say('Die Lichter sind wieder an.') }
+  store()
+}
+/** Gespräch, das erst nach der Überblendung beginnt. */
+let pending: readonly Line[] | null = null
+
+// ---------- Licht und Köder ----------
+function toggleLight() { if (!paused()) { s.light = !s.light; audio.fx.lamp() } }
+const canLure = () => story.key && story.place === 'deich' && !!s.target
+function placeLure() {
+  if (paused() || fade.dir || !canLure()) return
+  if (lure) return say('Die Öllampe brennt schon.', 2)
+  lure = { x: s.x, y: Math.min(900, s.y + 2), left: 15 }; audio.fx.lamp(); say('Die Öllampe brennt. Jetzt schnell weg hier!', 3)
+}
+const hidden = () => inReed(place, s.x, s.y)
+function haunt(dt: number) {
+  danger = 0
+  if (story.place !== 'deich' || !s.target || s.there < 0.95 || fade.dir) return
+  if (!story.shadow) { story.shadow = true; store(); return speak(TALK.shadows) }
+  if (lure && (lure.left -= dt) <= 0) { lure = null; say('Die Öllampe ist aus. Mia hat sie wieder bei sich.', 3) }
+  const out = roam(ghosts, { x: s.x, y: s.y, light: s.light, reed: hidden(), moving: Math.hypot(s.vx, s.vy) > 40 }, lure, dt)
+  danger = out.danger
+  if (out.seen) { audio.fx.seen(); say('Ein Schatten hat Mia bemerkt! Ins Schilf, Licht aus!', 3) }
+  if (out.caught) {
+    audio.fx.caught()
+    blackout(() => {
+      Object.assign(s, { x: 836, y: 880, vx: 0, vy: 0, look: 2, light: false }); ghosts = spawn(); lure = null; snapCam = true
+      say('Kalt. Still. Mia steht wieder am Deich. Die Lampe ist aus.', 5)
+    }, 0.5)
+  }
+}
+
+// ---------- Notizbuch ----------
+function book(open: boolean) {
+  if (open && (talking() || !el('end').hidden)) return
+  el('book').hidden = !open; sure = 0; put('again', 'Neu beginnen'); endStick(); keys.clear()
+  if (!open) return
+  const fill = (id: string, list: [string, string][]) => el(id).replaceChildren(...list.map(([a, b]) => {
+    const li = document.createElement('li'), t = document.createElement('b'); t.textContent = a; li.append(t, b); return li
+  }))
+  fill('items', items(story)); fill('notes', notes(story).length ? notes(story) : [['Noch leer', 'Sprich mit den Leuten im Dorf.']])
+  put('bookGoal', goal(story, !!s.target)); put('sound', audio.isOn() ? 'Ton: an' : 'Ton: aus')
 }
 /** Durchs Deichtor ins Vorland und zurück. */
 function throughGate(out: boolean) {
   blackout(() => {
-    enter(out ? 'deich' : 'dorf')
+    enter(out ? 'deich' : 'dorf'); ghosts = spawn(); lure = null
     Object.assign(s, out ? { x: 836, y: 870, vx: 0, vy: -90, look: 2 } : { x: 908, y: 470, vx: 0, vy: 60, look: 1 })
     snapCam = true; store(); say(s.target ? `${place.name} im Drüben` : place.name, 2.5)
   })
@@ -142,7 +237,12 @@ function restore() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (!d || !(d.story?.place in PLACES) || !inside(PLACES[d.story.place as PlaceId], d.x, d.y)) return false
-    for (const k of ['sawBoat', 'coil', 'contact', 'tobi'] as const) story[k] = d.story[k] === true
+    for (const k of FLAGS) story[k] = d.story[k] === true
+    if (!('shadow' in d.story)) { // Spielstand aus der Fassung vor den Gesprächen
+      story.tobi = false
+      if (story.coil) story.locked = story.asked = story.shed = story.lamp = story.key = true
+      if (story.visits || d.story.visits) story.mama = true
+    }
     story.visits = Number(d.story.visits) || 0
     enter(d.story.place); s.x = d.x; s.y = d.y
     s.target = s.there = d.drueben ? 1 : 0
@@ -153,16 +253,16 @@ function restore() {
   } catch { return false }
 }
 addEventListener('pagehide', store)
-document.addEventListener('visibilitychange', () => { if (document.hidden) store() })
+document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); audio.sleep() } else audio.wake() })
 let sure = 0
-el('again').addEventListener('click', () => {
-  if (performance.now() - sure > 3000) { sure = performance.now(); return say('Noch einmal tippen, um von vorn zu beginnen.', 3) }
-  sure = 0
+tap('again', () => {
+  if (performance.now() - sure > 3000) { sure = performance.now(); return put('again', 'Wirklich? Noch einmal tippen') }
+  book(false)
   blackout(() => {
-    Object.assign(story, { visits: 0, sawBoat: false, coil: false, contact: false, tobi: false }); enter('dorf')
-    Object.assign(s, { x: 520, y: 760, vx: 0, vy: 0, there: 0, target: 0, look: 0, flip: 1 })
+    Object.assign(story, fresh()); enter('dorf'); ghosts = spawn(); lure = null; pending = null
+    Object.assign(s, { x: 400, y: 760, vx: 0, vy: 0, there: 0, target: 0, look: 0, flip: 1, light: true })
     save.world = 'deichhaven' as Save['world']; save.time = 715; save.vars.tide = 0.735
-    snapCam = true; store(); say('Mia hat eine Stimme im Funkgerät gehört. Folge dem Signal.', 6)
+    snapCam = true; store(); say('Deichhaven, Herbst 1987. Seit der Sturmnacht ist Mias Bruder verschwunden.', 6)
   })
 })
 
@@ -193,7 +293,7 @@ function move(dt: number) {
   for (const k of keys) { ix += MOVE[k][0]; iy += MOVE[k][1] }
   const l = Math.hypot(ix, iy)
   if (l > 1) { ix /= l; iy /= l }
-  if (l < 0.18 || fade.dir || Math.abs(s.target - s.there) > 0.5) ix = iy = 0
+  if (l < 0.18 || paused() || fade.dir || Math.abs(s.target - s.there) > 0.5) ix = iy = 0
   // Sanft anfahren, ausrollen. In die Tiefe ist der Weg perspektivisch verkürzt.
   const k = 1 - Math.exp(-dt * (ix || iy ? 4.2 : 3))
   s.vx += (ix * 250 - s.vx) * k; s.vy += (iy * 165 - s.vy) * k
@@ -245,6 +345,7 @@ function drawMia(there: number) {
   if (!place.wet || place.wet(s.x, s.y)) put(art.mia, 0.2 * (1 - there), true) // Spiegelung auf dem nassen Pflaster
   puff(DARK, s.x, s.y - 2, s.look ? 24 * size * 2 : w * 0.5, 9, 0.75)
   put(art.mia, 1, false); put(art.mia_drueben, there, false)
+  if (!s.light) return
   // Fahrradlampe.
   const im = there > 0.5 ? COLD : BEAM, a = 0.62 + 0.06 * noise(s.t, 2)
   g.globalCompositeOperation = 'lighter'
@@ -267,14 +368,15 @@ function step(dt: number) {
   s.t += dt
   if (fade.dir > 0 && (fade.v += dt / 0.32) >= 1) { fade.v = 1; fade.dir = -1; fade.then?.(); fade.then = null }
   else if (fade.dir < 0) { if (fade.hold > 0) fade.hold -= dt; else if ((fade.v -= dt / 0.4) <= 0) fade.v = fade.dir = 0 }
-  advance(save, dt)
+  if (!paused()) advance(save, dt)
   const tide = read(save)
-  move(dt)
+  move(dt); if (!paused()) haunt(dt)
+  if (pending && s.there > 0.98 && !fade.dir) { const p = pending; pending = null; speak(p) }
   const d = Math.hypot(s.x - place.signal[0], (s.y - place.signal[1]) * 1.1)
-  // Im Hafen ist ohne die Spule kaum etwas zu hören.
-  s.signal = Math.max(0, 1 - d / 430) * (story.place === 'hafen' && !story.coil ? 0.35 : 1)
+  // Im Hafen ist vor dem ersten Übergang kaum etwas zu hören.
+  s.signal = Math.max(0, 1 - d / 430) * (story.place === 'hafen' && !story.visits ? 0.35 : story.place === 'deich' && !story.contact ? 0 : 1)
   s.there += Math.sign(s.target - s.there) * Math.min(Math.abs(s.target - s.there), dt / 1.8)
-  if (s.target && !tide.ebbe && !fade.dir) { s.target = 0; save.world = 'deichhaven' as Save['world']; store(); say('Die Flut kommt. Das Drüben lässt Mia los.', 5) }
+  if (s.target && !tide.ebbe && !fade.dir && !paused()) { s.target = 0; lure = null; audio.fx.cross(); save.world = 'deichhaven' as Save['world']; store(); say('Die Flut kommt. Das Drüben lässt Mia los.', 5) }
   const there = ease(s.there), here = 1 - there
 
   // Kamera folgt weich, schaut voraus und rastet auf ganze Gerätepunkte ein.
@@ -335,18 +437,55 @@ function step(dt: number) {
   g.globalCompositeOperation = 'source-over'
 
   g.imageSmoothingEnabled = true
-  drawMia(there)
+  if (story.place === 'hafen' && story.shed) { // die Tür des Netzschuppens steht einen Spalt offen
+    g.globalAlpha = 0.92; g.fillStyle = '#07080f'; g.fillRect(443, 517, 17, 118)
+    if (!story.lamp) { g.globalCompositeOperation = 'lighter'; puff(WARM, 452, 575, 30, 44, here * 0.5); g.globalCompositeOperation = 'source-over' }
+  }
+  // Alles, was steht oder geht, von hinten nach vorn.
+  const cast: { y: number; draw: () => void }[] = [{ y: s.y, draw: () => drawMia(there) }]
+  for (const f of FOLK) if (f.place === story.place && here > 0.01) cast.push({ y: f.y, draw: () => {
+    const im = art[f.who], w = (im.width / im.height) * f.h, breathe = Math.sin(s.t * 1.7 + f.x) * 0.9
+    puff(DARK, f.x, f.y - 1, w * 0.55, 8, 0.7 * here)
+    g.globalAlpha = here; g.drawImage(im, f.x - w / 2, f.y - f.h - breathe, w, f.h + breathe)
+    if ((f.who === 'mama' ? !story.mama : story.visits > 0 && !story.key && (story.locked || story.lamp) && (!story.asked || story.lamp))) { // hat etwas zu sagen
+      g.globalAlpha = here; g.fillStyle = '#ffd591'; const y = Math.round(f.y - f.h - 20 + Math.sin(s.t * 3) * 3)
+      g.fillRect(f.x - 2, y - 8, 5, 10); g.fillRect(f.x - 2, y + 5, 5, 4)
+    }
+  } })
+  if (story.place === 'deich' && there > 0.01 && story.shadow) for (const q of ghosts) cast.push({ y: q.y, draw: () => {
+    const im = art.schatten, fw = im.width / 4, h = 232 * sizeAt(place, q.y), w = (fw / im.height) * h
+    puff(DARK, q.x, q.y - 2, w * 0.42, 9, 0.5 * there)
+    g.save(); g.translate(q.x, q.y); g.scale(q.dir, 1); g.globalAlpha = there * (0.95 + 0.05 * noise(s.t * 0.6, q.x * 0.01))
+    g.drawImage(im, Math.floor(q.step) % 4 * fw, 0, fw, im.height, -w / 2, -h, w, h); g.restore()
+    g.globalCompositeOperation = 'lighter' // das Glimmen in der Brust wird stärker, je mehr er merkt
+    puff(q.alert > 0.5 ? RED : COLD, q.x + q.dir * w * 0.19, q.y - h * 0.66, 30 + q.alert * 30, 30 + q.alert * 30, there * (0.6 + q.alert * 0.4))
+    g.globalCompositeOperation = 'source-over'
+  } })
+  if (lure) { const l = lure; cast.push({ y: l.y, draw: () => {
+    const x = Math.round(l.x), y = Math.round(l.y); g.globalAlpha = 1
+    g.fillStyle = '#2a2018'; g.fillRect(x - 7, y - 4, 14, 4); g.fillRect(x - 6, y - 24, 12, 3); g.fillRect(x - 2, y - 30, 4, 6)
+    g.fillStyle = '#ffcf6a'; g.fillRect(x - 5, y - 21, 10, 17); g.fillStyle = '#fff3c4'; g.fillRect(x - 2, y - 16, 4, 9)
+    g.globalCompositeOperation = 'lighter'; const a = Math.min(1, l.left / 2) * (0.85 + 0.15 * noise(s.t * 1.4, 3))
+    puff(WARM, x, y - 12, 95, 95, a * 0.9); puff(WARM, x, y, 170, 50, a * 0.5); g.globalCompositeOperation = 'source-over'
+  } }) }
+  const walkers = [{ x: s.x, y: s.y }, ...(story.place === 'deich' && there > 0.01 ? ghosts : []), ...(lure ? [lure] : [])]
+  const reeds = place.reeds.map((q, i) => ({ ...q, i })).filter(({ x, w, base }) => walkers.some((p) => p.y < base && p.x > x - 90 && p.x < x + w + 90))
+  for (const { x, base, i } of reeds) cast.push({ y: base, draw: () => {
+    g.imageSmoothingEnabled = zoom < 1.5
+    if (here > 0) { g.globalAlpha = 1; g.drawImage(pic(`schilf${i}_hier`), x, 590) }
+    if (there > 0) { g.globalAlpha = there; g.drawImage(pic(`schilf${i}_drueben`), x, 590) }
+    g.imageSmoothingEnabled = true
+  } })
+  cast.sort((a, b) => a.y - b.y).forEach((c) => c.draw())
+  if (hidden() && there > 0.5) { // Umriss, damit man Mia im Schilf nicht verliert
+    g.globalAlpha = 0.5; g.fillStyle = s.light ? '#ffcf6a' : '#cfe0f2'
+    const y = Math.round(s.y - 118 + Math.sin(s.t * 3) * 2); g.fillRect(Math.round(s.x) - 5, y, 10, 2); g.fillRect(Math.round(s.x) - 3, y + 2, 6, 2); g.fillRect(Math.round(s.x) - 1, y + 4, 2, 2)
+  }
   place.lamps.forEach(({ head: [x], base }, i) => {
     if (s.y >= base || Math.abs(s.x - x) > 110) return
     g.imageSmoothingEnabled = zoom < 1.5
     g.globalAlpha = 1; g.drawImage(pic(`laterne${i}_hier`), x - 22, 430)
     if (there > 0) { g.globalAlpha = there; g.drawImage(pic(`laterne${i}_drueben`), x - 22, 430) }
-  })
-  place.reeds.forEach(({ x, w, base }, i) => {
-    if (s.y >= base || s.x < x - 70 || s.x > x + w + 70) return
-    g.imageSmoothingEnabled = zoom < 1.5
-    if (here > 0) { g.globalAlpha = 1; g.drawImage(pic(`schilf${i}_hier`), x, 590) }
-    if (there > 0) { g.globalAlpha = there; g.drawImage(pic(`schilf${i}_drueben`), x, 590) }
   })
   // Vordergrund: Dächer, Hecken und Mauern südlich der Straße.
   g.imageSmoothingEnabled = zoom < 1.5
@@ -370,10 +509,16 @@ function step(dt: number) {
   const v = g.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.5, vw / 2, vh / 2, Math.max(vw, vh) * 0.68)
   v.addColorStop(0, 'rgba(4,7,18,0)'); v.addColorStop(1, 'rgba(4,7,18,.5)')
   g.fillStyle = v; g.fillRect(0, 0, vw, vh)
+  if (danger > 0.05) { // kalter Rand, wenn ein Schatten aufmerksam wird
+    const k = g.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.45, vw / 2, vh / 2, Math.max(vw, vh) * 0.6)
+    k.addColorStop(0, 'rgba(120,170,230,0)'); k.addColorStop(1, `rgba(120,170,230,${(danger * 0.45).toFixed(2)})`); g.fillStyle = k; g.fillRect(0, 0, vw, vh)
+  }
   if (fade.v > 0) { g.globalAlpha = Math.min(1, fade.v); g.fillStyle = '#060914'; g.fillRect(0, 0, vw, vh) }
 
   if (sayTimer > 0 && (sayTimer -= dt) <= 0) el('say').classList.remove('on')
   hud(tide)
+  const speed = Math.hypot(s.vx, s.vy * 1.5)
+  audio.update(s.t, dt, { there, sea: story.place === 'hafen' ? 1 : story.place === 'deich' ? 0.5 + 0.5 * Math.max(0, tide.level) : 0.25, wild: story.place === 'deich' ? 1 : 0.3, signal: s.signal, speed, reeds: hidden() ? Math.min(1, speed / 120) : 0, danger, gulls: here > 0.9 && story.place !== 'deich', quiet: talking() })
 }
 const shown: Record<string, string> = {}
 const put = (id: string, v: string) => { if (shown[id] !== v) el(id).textContent = shown[id] = v }
@@ -381,17 +526,19 @@ function hud(tide: ReturnType<typeof read>) {
   const n = Math.max(0, Math.min(5, Math.round(s.signal * 5.4 + (s.signal < 0.8 ? Math.sin(s.t * 9) * 0.45 : 0))))
   if (shown.bars !== `${n}`) { shown.bars = `${n}`; [...el('bars').children].forEach((b, i) => b.classList.toggle('on', i < n)) }
   const ready = s.signal >= 0.8
-  const boat = atBoat() || atLock()
-  el('talk').classList.toggle('ready', boat || (ready && (tide.ebbe || !!s.target || (story.place === 'hafen' && !story.contact))))
-  put('talk', boat ? 'Umsehen' : 'Funken'); put('goal', goal())
-  put('note', ready ? (s.target || tide.ebbe || story.coil ? 'Signal klar' : 'Stimme, noch zu schwach') : s.signal > 0.45 ? 'Da ist etwas …' : 'Rauschen')
+  const now = action()
+  el('talk').classList.toggle('ready', now.hot)
+  put('talk', now.label); put('goal', goal(story, !!s.target)); put('lamp', s.light ? 'Licht aus' : 'Licht an')
+  el('lamp').classList.toggle('off', !s.light)
+  el('lure').hidden = !canLure(); if (canLure()) put('lure', lure ? `${Math.ceil(lure.left)} s` : 'Öllampe')
+  put('note', ready ? (s.target || tide.ebbe || (story.coil && !story.contact) ? 'Signal klar' : 'Stimme, noch zu schwach') : s.signal > 0.45 ? 'Da ist etwas …' : 'Rauschen')
   const sec = Math.ceil(tide.secondsToChange)
   put('tideName', tide.ebbe ? 'Ebbe' : 'Flut')
   put('tideInfo', tide.ebbe ? `noch ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : `Ebbe in ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`)
   el('water').style.transform = `scaleY(${(0.15 + ((tide.level + 1) / 2) * 0.8).toFixed(2)})`
 }
 
-const LAYERS = ['mia', 'mia_drueben', 'dorf_flut', 'deich_flut']
+const LAYERS = ['mia', 'mia_drueben', 'dorf_flut', 'deich_flut', 'mama', 'brodersen', 'schatten']
 for (const id of Object.keys(PLACES) as PlaceId[]) for (const world of ['hier', 'drueben']) {
   const p = PLACES[id]
   LAYERS.push(`${id}_${world}`, ...(p.open ? [] : [`${id}_vorn_${world}`]), ...p.lamps.flatMap((l, i) => (l.base ? [`${id}_laterne${i}_${world}`] : [])), ...p.reeds.map((_, i) => `${id}_schilf${i}_${world}`))
@@ -402,7 +549,7 @@ Promise.all(LAYERS.map((n) => new Promise<void>((ok, bad) => {
   const known = restore()
   if (!known) enter('dorf')
   addEventListener('resize', () => { resize(); snapCam = true }); resize(); step(0)
-  Object.assign(window, { pixelTest: { s, save, story, fade, step, talk, inside: () => inside(place, s.x, s.y) } })
-  say(known ? 'Weiter geht es.' : 'Mia hat eine Stimme im Funkgerät gehört. Folge dem Signal.', known ? 3 : 6)
+  Object.assign(window, { pixelTest: { s, save, story, fade, step, act, stick, ghosts: () => ghosts, lure: () => lure, paused, next, talking, inside: () => inside(place, s.x, s.y) } })
+  say(known ? 'Weiter geht es.' : 'Deichhaven, Herbst 1987. Seit der Sturmnacht ist Mias Bruder verschwunden.', known ? 3 : 6)
   requestAnimationFrame(frame)
 }).catch(() => say('Ein Bild konnte nicht geladen werden. Bitte neu laden.', 60))

@@ -74,7 +74,7 @@ export const PLACES: Record<PlaceId, Place> = {
   deich: {
     name: 'Deichvorland',
     walk: [[-20, 530], [1552, 530], [1552, 645], [1600, 645], [1600, 960], [-20, 960]],
-    signal: [1462, 532],
+    signal: [205, 540],
     reeds: [{ x: 8, w: 330, base: 792 }, { x: 370, w: 352, base: 792 }, { x: 946, w: 342, base: 792 }, { x: 1316, w: 342, base: 792 }],
     open: true,
     wet: (x, y) => y < 622 || (x > 765 && x < 908),
@@ -89,6 +89,14 @@ export const PLACES: Record<PlaceId, Place> = {
 /** Der blaue Kutter: wo es glimmt und ab welcher Höhe auf dem Steg Mia ihn erreicht. */
 export const BOAT: P = [548, 226]
 export const PIER_Y = 345
+/** Bewohner (nur in der normalen Welt) und die Tür des Netzschuppens. */
+export const FOLK = [
+  { who: 'mama' as const, place: 'dorf' as PlaceId, x: 606, y: 676, h: 138 },
+  { who: 'brodersen' as const, place: 'hafen' as PlaceId, x: 1236, y: 674, h: 138 },
+]
+export const SHED: P = [474, 668]
+/** Mitten im Schilf: von Schatten nicht zu sehen. */
+export const inReed = (place: Place, x: number, y: number) => y > 645 && y < 788 && place.reeds.some((q) => x > q.x + 48 && x < q.x + q.w - 48)
 /** Deichtor im Dorf und Stationstor im Vorland. */
 export const DIKE_GATE_Y = 438
 export const atStation = (x: number, y: number) => x > 1310 && y < 585

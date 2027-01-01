@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Funkstille – Pixel-Test</title>
-    <meta name="claude:search" content="Spielbarer Anfang von Funkstille, einem Mystery-Abenteuer in Pixel-Art an der Nordsee. Mia fährt mit dem Rad durch ein Küstendorf in der Dämmerung, folgt einem Funksignal, wechselt bei Ebbe in die verlassene Parallelwelt und löst im Hafen ein kleines Rätsel. Ansicht schräg von oben, Steuerung per Touch oder Tastatur." />
+    <meta name="claude:search" content="Spielbarer Anfang von Funkstille, einem Mystery-Abenteuer in Pixel-Art an der Nordsee. Mia fährt mit dem Rad durch ein Küstendorf in der Dämmerung, spricht mit den Bewohnern, folgt einem Funksignal, wechselt bei Ebbe in die verlassene Parallelwelt, löst Rätsel und schleicht an Schatten vorbei. Ansicht schräg von oben, Steuerung per Touch oder Tastatur." />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <style>
       html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; overscroll-behavior: none; }
@@ -21,8 +21,32 @@
       #bars i { width: 5px; background: #3a4560; }
       #bars i.on { background: #ffb347; }
       #goal { left: 50%; transform: translateX(-50%); width: max-content; max-width: min(360px, calc(100vw - 440px)); font-weight: 500; text-align: center; color: #ffd591; }
-      #again { left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 74px); min-width: 44px; min-height: 44px; font-size: 13px; opacity: .75; }
-      #say { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(400px, 46vw); background: rgba(11, 16, 32, .88); border: 2px solid rgba(160, 180, 220, .28); border-radius: 6px; padding: 9px 14px; font-weight: 500; font-size: 15px; text-align: center; opacity: 0; transition: opacity .35s; pointer-events: none; }
+      #bookBtn { left: max(12px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 74px); min-width: 52px; min-height: 44px; }
+      [hidden] { display: none !important; }
+      .small { position: fixed; bottom: max(22px, env(safe-area-inset-bottom)); right: calc(max(22px, env(safe-area-inset-right)) + 98px); width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(160, 180, 220, .35); background: rgba(11, 16, 32, .7); font-size: 13px; line-height: 1.1; padding: 4px; }
+      .talk #lamp, .talk #lure, .talk #talk, .talk #pad { visibility: hidden; }
+      #lamp { border-color: #ffc766; }
+      #lamp.off { border-color: rgba(160, 180, 220, .35); }
+      #lure { right: calc(max(22px, env(safe-area-inset-right)) + 11px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 98px); border-color: #ffb347; background: rgba(120, 66, 16, .8); }
+      #dialog { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, 94vw); display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: center; background: rgba(11, 16, 32, .95); border: 2px solid rgba(255, 199, 102, .55); border-radius: 8px; padding: 12px 16px; text-align: left; z-index: 3; cursor: pointer; }
+      #face { width: 84px; height: 84px; object-fit: contain; object-position: bottom; image-rendering: pixelated; background: #23304f; border-radius: 6px; }
+      #waves { width: 84px; height: 84px; background: #23304f; border-radius: 6px; display: flex; gap: 5px; align-items: center; justify-content: center; }
+      #waves i { width: 6px; height: 14px; background: #ffb347; animation: wave .7s ease-in-out infinite alternate; }
+      #waves i:nth-child(2) { animation-delay: .2s; } #waves i:nth-child(3) { animation-delay: .45s; } #waves i:nth-child(4) { animation-delay: .1s; } #waves i:nth-child(5) { animation-delay: .33s; }
+      @keyframes wave { to { height: 46px; } }
+      @media (prefers-reduced-motion: reduce) { #waves i { animation: none; height: 28px; } }
+      #who { display: block; color: #ffc766; font-size: 14px; margin-bottom: 3px; }
+      #line { display: block; font-weight: 500; font-size: 17px; line-height: 1.4; }
+      #more { display: block; text-align: right; font-weight: 500; font-size: 13px; opacity: .7; }
+      .sheet { position: fixed; inset: 0; z-index: 4; background: rgba(6, 9, 20, .82); display: grid; place-items: center; padding: 12px; }
+      .page { background: #efe3c8; color: #2b2418; border-radius: 8px; width: min(720px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; padding: 16px 20px; font-weight: 500; }
+      .page h1 { font-size: 22px; margin: 0 0 4px; } .page h2 { font-size: 16px; margin: 14px 0 4px; color: #7a3d12; }
+      .page ul { margin: 0; padding: 0; list-style: none; } .page li { padding: 6px 0; border-top: 1px solid rgba(43, 36, 24, .18); font-size: 15px; } .page li b { display: block; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+      .row button { min-height: 44px; padding: 8px 16px; border-radius: 6px; border: 2px solid #2b2418; background: transparent; touch-action: manipulation; }
+      .row .main { background: #2b2418; color: #efe3c8; }
+      #end .page { background: #101831; color: #f4ead2; text-align: center; width: min(480px, 100%); padding: 28px 24px; } #end .row { justify-content: center; } #end .main { background: #ffb347; color: #1a1408; border-color: #ffb347; }
+      #say { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(360px, 42vw); background: rgba(11, 16, 32, .88); border: 2px solid rgba(160, 180, 220, .28); border-radius: 6px; padding: 9px 14px; font-weight: 500; font-size: 15px; text-align: center; opacity: 0; transition: opacity .35s; pointer-events: none; }
       #say.on { opacity: 1; }
       #talk { position: fixed; right: max(22px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); width: 86px; height: 86px; border-radius: 50%; border: 2px solid rgba(160, 180, 220, .35); background: rgba(11, 16, 32, .7); opacity: .5; }
       #talk.ready { opacity: 1; border-color: #ffb347; background: rgba(150, 84, 20, .85); }
@@ -37,10 +61,25 @@
     <button class="panel" id="tide"><span id="glass"><span id="water"></span></span><span><span id="tideName">Flut</span><small id="tideInfo"></small></span></button>
     <div class="panel" id="radioBox"><span id="bars"><i style="height:6px"></i><i style="height:9px"></i><i style="height:12px"></i><i style="height:16px"></i><i style="height:20px"></i></span><small id="note">Rauschen</small></div>
     <div class="panel" id="goal"></div>
-    <button class="panel" id="again">Neu</button>
+    <button class="panel" id="bookBtn">Buch</button>
     <div id="pad"><i id="knob"></i></div>
     <div id="say" role="status"></div>
     <button id="talk">Funken</button>
+    <button class="small" id="lamp">Licht aus</button>
+    <button class="small" id="lure" hidden>Öllampe</button>
+    <button id="dialog" hidden><img id="face" alt="" /><span id="waves" hidden><i></i><i></i><i></i><i></i><i></i></span><span><span id="who"></span><span id="line" role="status"></span><span id="more">Weiter</span></span></button>
+    <div class="sheet" id="book" hidden>
+      <div class="page">
+        <h1>Mias Buch</h1>
+        <div id="bookGoal"></div>
+        <h2>Dabei</h2><ul id="items"></ul>
+        <h2>Herausgefunden</h2><ul id="notes"></ul>
+        <div class="row"><button class="main" id="close">Zurück</button><button id="sound">Ton: an</button><button id="again">Neu beginnen</button></div>
+      </div>
+    </div>
+    <div class="sheet" id="end" hidden>
+      <div class="page"><h1>Ende von Kapitel 1</h1><div>Mia weiß jetzt, wo Jonas ist. Und sie ist nicht mehr allein.</div><div class="row"><button class="main" id="endBtn">Weiter erkunden</button></div></div>
+    </div>
     <script type="module" src="/src/pixel/main.ts"></script>
   </body>
 </html>
