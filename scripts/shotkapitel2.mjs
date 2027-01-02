@@ -38,17 +38,17 @@ await stand('dorf', 0, 906, 440); await tide(0.9); check('Funkort', (await label
 await stand('markt', 0, 1515, 620); check('Mia kommt nicht hoch', (await label()) === 'Ansehen'); await press(); check('… und bleibt ohne Karte', !(await fact('karte')), await text('say'))
 await page.click('#teamBtn'); await wait(200); await shot('04-team'); await page.click('#teamClose')
 await wait(300); await shot('04b-papier'); await hero('karla'); check('Karla klettert', (await label()) === 'Klettern'); await wait(600); await shot('05-wartehaus'); await press(); check('Karte', await fact('karte'), await text('goal'))
-await stand('markt', 0, 300, 620); check('Frau Lührs', (await label()) === 'Reden'); await press(); await wait(200); check('Frau Lührs spricht Karla an', (await text('line')).includes('Karla')); await shot('06-luehrs'); await talkAll(); check('Zeitungsausschnitt', await fact('artikel'))
+await stand('markt', 0, 300, 620); check('Frau Lührs', (await label()) === 'Reden'); await press(); await wait(200); check('Frau Lührs spricht Karla an', (await text('line')).includes('Karla')); await shot('06-luehrs'); await talkAll(); check('Zeitungsausschnitt', await fact('artikel')); check('Frau Lührs bleibt ansprechbar', (await label()) === 'Reden')
 await stand('wald', 0, 1330, 690); await press(); await talkAll(); check('Ole dabei', await fact('oleDabei'), await text('goal'))
 // Teile
 await stand('wald', 0, 330, 700); check('Karla sieht hier nichts', (await label()) !== 'Graben'); await hero('ole'); await wait(500); await shot('07-ole'); check('Ole gräbt', (await label()) === 'Graben'); await press(); check('Kompass', await fact('kompass'))
 await stand('schrott', 0, 1040, 780); await press(); check('Ole klettert nicht', !(await fact('stab'))); await hero('karla'); await wait(500); await shot('08-mast'); await press(); check('Stab', await fact('stab'))
-await stand('schrott', 0, 1500, 240); await press(); await talkAll(); check('Hinnerk will sein Radio', !(await fact('draht'))); await hero('tobi'); await press(); check('Radio offen', await page.isVisible('#tubes')); await shot('09-radio')
+await stand('schrott', 0, 1500, 240); await wait(600); await shot('08b-hinnerk-szene'); await press(); await wait(200); await shot('08c-hinnerk'); await talkAll(); check('Hinnerk will sein Radio', !(await fact('draht'))); await hero('tobi'); await press(); check('Radio offen', await page.isVisible('#tubes')); await shot('09-radio')
 const flip = (t, i) => t.map((on, k) => (Math.abs(k - i) <= 1 ? !on : on)), all = (t) => t.every(Boolean)
 const solve = (t) => { let best = null; for (let m = 0; m < 32; m++) { const w = [0, 1, 2, 3, 4].filter((i) => m >> i & 1); if (all(w.reduce(flip, t)) && (!best || w.length < best.length)) best = w } return best }
 let dead = 0; for (let m = 0; m < 32; m++) { let t = [true, true, true, true, true]; for (let i = 0; i < 5; i++) if (m >> i & 1) t = flip(t, i); if (!solve(t)) dead++ }
 check('Radio: aus jedem Zustand lösbar', dead === 0)
-await page.click('#tubeRow button >> nth=2'); const way = solve(await page.evaluate('pixelTest.tubes()')); for (const i of way) await page.click(`#tubeRow button >> nth=${i}`); await talkAll(); check('Draht', await fact('draht'), `${way.length + 1} Züge`)
+await page.click('#tubeRow button >> nth=2'); const way = solve(await page.evaluate('pixelTest.tubes()')); for (const i of way) await page.click(`#tubeRow button >> nth=${i}`); await talkAll(); check('Draht', await fact('draht'), `${way.length + 1} Züge`); await press(); check('Hinnerk bleibt ansprechbar', await page.evaluate('pixelTest.talking()')); await talkAll()
 // Röhre im Drüben, mit Schatten
 const sim = (js) => page.evaluate(`(() => { const T = pixelTest, s = T.s, tick = () => { T.step(0.04); T.save.vars.tide = 0.95 }; ${js} })()`)
 await stand('schrott', 1, 450, 265); await page.evaluate('pixelTest.s.light = false')

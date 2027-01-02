@@ -75,7 +75,7 @@ Figuren, jeweils auf dem Rad von der Seite sowie von vorn und hinten, im Stil vo
 
 Hinweis: PixelLab wurde getestet (Tobi in 48 × 48) und passt im Stil nicht zu den vorhandenen Figuren. Figuren entstehen weiter mit ChatGPT.
 
-### Noch offen für Kapitel 2: Frau Lührs und Hinnerk
+### Frau Lührs und Hinnerk (geliefert, `luehrs_hinnerk.png`)
 ```
 Zwei Spielfiguren nebeneinander, gleiche detaillierte Pixel-Art und
 gleiche Proportionen wie Mama und Hafenmeister Brodersen aus diesem Spiel,

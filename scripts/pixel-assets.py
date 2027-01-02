@@ -181,13 +181,18 @@ def trim(c, limit=120):
 def tone(s, rgb):
     s = s.copy(); s[..., :3] *= rgb
     return np.clip(s, 0, 255).astype(np.uint8)
-folk = np.array(Image.open(SRC / 'mama_brodersen.png').convert('RGBA'))
-folk[folk[..., 3] < 40] = 0
-half = folk.shape[1] // 2
-for name, c in (('mama', trim(folk[:, :half])), ('brodersen', trim(folk[:, half:]))):
-    save(tone(shrink(c, 270), (.84, .84, .95)), name, 92)
-    top = c[:round(c.shape[0] * .36)]
-    save(tone(shrink(trim(top), 112), (1, 1, 1)), f'kopf_{name}', 92)
+def biggest(c):  # einzelne Pixelkrümel neben der Figur entfernen
+    n, lab, stat, _ = cv2.connectedComponentsWithStats((c[..., 3] > 40).astype(np.uint8), connectivity=8)
+    c = c.copy(); c[lab != 1 + stat[1:, cv2.CC_STAT_AREA].argmax()] = 0
+    return c
+for a, b in (('mama', 'brodersen'), ('luehrs', 'hinnerk')):
+    folk = np.array(Image.open(SRC / f'{a}_{b}.png').convert('RGBA'))
+    folk[folk[..., 3] < 40] = 0
+    half = folk.shape[1] // 2
+    for name, c in ((a, trim(biggest(folk[:, :half]))), (b, trim(biggest(folk[:, half:])))):
+        save(tone(shrink(c, 270), (.84, .84, .95)), name, 92)
+        top = c[:round(c.shape[0] * (.33 if name in ('luehrs', 'hinnerk') else .36))]
+        save(tone(shrink(trim(top), 112), (1, 1, 1)), f'kopf_{name}', 92)
 mia_head = np.array(Image.open(SRC / 'mia_vorn_hinten.png').convert('RGBA'))[38:186, 100:262]
 save(tone(shrink(mia_head, 112), (1, 1, 1)), 'kopf_mia', 92)
 ghost = np.array(Image.open(SRC / 'schatten.png').convert('RGBA'))

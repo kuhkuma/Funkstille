@@ -105,9 +105,7 @@ function showLine() {
   if (!talking()) return
   const [who, text] = lines[0], radio = who === 'jonas' || who === 'tobi' || who === 'fremd'
   const face = el('face') as HTMLImageElement
-  const plain = who === 'luehrs' || who === 'hinnerk' // noch ohne Bild
-  el('dialog').classList.toggle('plain', plain)
-  face.hidden = radio || plain; el('waves').hidden = !radio
+  face.hidden = radio; el('waves').hidden = !radio
   if (!face.hidden) face.src = `pixel-test/kopf_${who === 'tobias' ? 'tobi' : who}.webp`
   el('who').textContent = NAMES[who]; el('line').textContent = text
 }
@@ -123,9 +121,10 @@ function gain(flag: (typeof FLAGS)[number], text: string, seconds = 6) { story[f
 function action(): { label: string; hot: boolean; run: () => void } {
   const near = (x: number, y: number, r: number) => Math.hypot(s.x - x, (s.y - y) * 1.2) < r
   const there = !!s.target
-  if (!there) for (const f of FOLK) if (f.place === story.place && near(f.x, f.y, 105)) return { label: 'Reden', hot: true, run: f.who === 'mama' ? mama : brodersen }
+  if (!there) for (const f of FOLK) if ((f.who === 'mama' || f.who === 'brodersen') && f.place === story.place && near(f.x, f.y, 105)) return { label: 'Reden', hot: true, run: f.who === 'mama' ? mama : brodersen }
   const task = story.tobi ? quest(near, there) : null
   if (task) return task
+  if (!there) for (const f of FOLK) if ((f.who === 'luehrs' || f.who === 'hinnerk') && f.place === story.place && near(f.x, f.y, 95)) return { label: 'Reden', hot: false, run: f.who === 'luehrs' ? luehrs : hinnerk }
   for (const t of TAPES) if (!story[t.flag] && t.place === story.place && t.drueben === there && near(t.x, t.y, 62)) return { label: 'Anhören', hot: true, run: () => listen(t) }
   if (story.contact) for (const p of PARTS) if (!story[p.flag] && p.place === story.place && p.drueben === there && near(p.x, p.y, 66)) return { label: 'Nehmen', hot: true, run: () => gain(p.flag, p.text, 6) }
   if (story.place === 'hafen') {
@@ -150,6 +149,8 @@ function mama() {
   if (story.hero !== 'mia') return say(`„${heroName()}! Passt bitte aufeinander auf. Und schick mir Mia zum Essen nach Hause.“`, 5)
   speak(!story.mama ? TALK.mamaFirst : story.tobi ? TALK.mamaEnd : TALK.mamaLater, () => { if (!story.mama) { story.mama = true; store(); say('Jonas’ Funkgerät eingesteckt. Was Mia herausfindet, steht im Buch.', 5) } })
 }
+function luehrs() { speak([['luehrs', story.artikel ? 'Das Jahr 1957 hat hier niemand vergessen. Es redet nur keiner darüber.' : 'Moin! Jonas war oft bei mir. Immer dieselbe Ecke: alte Seekarten und Funktechnik.']]) }
+function hinnerk() { speak([['hinnerk', story.draht ? 'Läuft wieder wie geschmiert, das Radio. Nur das Gepfeife nachts, das bleibt.' : 'Guckt euch um, aber klettert mir nicht auf die Kühlschränke.']]) }
 function brodersen() {
   if (story.hero !== 'mia') return say('„Noch mehr Kinder“, brummt Brodersen. „Geht mir bloß nicht ins Watt.“', 5)
   if (story.key) return speak(TALK.brodersenLater)
@@ -203,11 +204,11 @@ function quest(near: Near, there: boolean): ReturnType<typeof action> | null {
   }
   if (story.place === 'markt' && !there) {
     if (story.treff && !story.karte && near(1515, 614, 62)) return only('karla', 'Klettern', () => gain('karte', 'Karla ist mit zwei Griffen oben. Oles Karte! Nur ein bisschen nass.'), 'Oben auf dem Wartehäuschen flattert ein Stück Papier. Viel zu hoch. Hier müsste jemand hochklettern.')
-    if (story.treff && !story.artikel && near(290, 614, 84)) return does('Reden', () => speak(asHero(SAY.luehrs, story.hero), () => gain('artikel', 'Zeitungsausschnitt von 1957 bekommen.', 5)))
+    if (story.treff && !story.artikel && near(330, 616, 105)) return does('Reden', () => speak(asHero(SAY.luehrs, story.hero), () => gain('artikel', 'Zeitungsausschnitt von 1957 bekommen.', 5)))
     if (story.antenne && !story.pMarkt && near(1127, 614, 80)) return only('karla', 'Peilen', () => openBearing('pMarkt'), 'Vom Kirchturm aus könnte man gut peilen. Aber die Leiter ist steil. Das traut sich nur Karla.')
   }
   if (story.place === 'schrott' && !there) {
-    if (story.treff && !story.draht && near(1500, 232, 88)) return story.hero === 'tobi' ? does('Radio', openTubes) : does('Reden', () => speak(asHero(SAY.hinnerk, story.hero)))
+    if (story.treff && !story.draht && near(1535, 240, 110)) return story.hero === 'tobi' ? does('Radio', openTubes) : does('Reden', () => speak(asHero(SAY.hinnerk, story.hero)))
     if (story.treff && !story.stab && near(1040, 776, 78)) return only('karla', 'Klettern', () => gain('stab', 'Karla schraubt ganz oben den besten Antennenstab ab und rutscht am Mast herunter.'), 'Der beste Antennenstab sitzt ganz oben am Mast. Da müsste jemand hochklettern.')
   }
   if (story.place === 'schrott' && there && story.treff && !story.roehre && near(1250, 420, 92)) return only('tobi', 'Ausbauen', () => gain('roehre', 'Tobi löst vier Schrauben. Die Röhre glimmt in seiner Hand weiter, ganz ohne Strom.'), 'Einer der Fernseher flimmert, ganz ohne Strom. Tobi wüsste, wie man die Röhre ausbaut.')
@@ -681,7 +682,7 @@ function step(dt: number) {
     const im = art[f.who], w = (im.width / im.height) * f.h, breathe = Math.sin(s.t * 1.7 + f.x) * 0.9
     puff(DARK, f.x, f.y - 1, w * 0.55, 8, 0.7 * here)
     g.globalAlpha = here; g.drawImage(im, f.x - w / 2, f.y - f.h - breathe, w, f.h + breathe)
-    if ((f.who === 'mama' ? !story.mama : story.visits > 0 && !story.key && (story.locked || story.lamp) && (!story.asked || story.lamp))) { // hat etwas zu sagen
+    if ((f.who === 'mama' ? !story.mama : f.who === 'luehrs' ? story.treff && !story.artikel : f.who === 'hinnerk' ? story.treff && !story.draht : story.visits > 0 && !story.key && (story.locked || story.lamp) && (!story.asked || story.lamp))) { // hat etwas zu sagen
       g.globalAlpha = here; g.fillStyle = '#ffd591'; const y = Math.round(f.y - f.h - 20 + Math.sin(s.t * 3) * 3)
       g.fillRect(f.x - 2, y - 8, 5, 10); g.fillRect(f.x - 2, y + 5, 5, 4)
     }
@@ -780,7 +781,7 @@ function hud(tide: ReturnType<typeof read>) {
   el('water').style.transform = `scaleY(${(0.15 + ((tide.level + 1) / 2) * 0.8).toFixed(2)})`
 }
 
-const LAYERS = ['mia', 'mia_drueben', 'dorf_flut', 'deich_flut', 'mama', 'brodersen', 'schatten', 'tobi', 'tobi_drueben', 'karla', 'karla_drueben', 'ole', 'ole_drueben']
+const LAYERS = ['mia', 'mia_drueben', 'dorf_flut', 'deich_flut', 'mama', 'brodersen', 'luehrs', 'hinnerk', 'schatten', 'tobi', 'tobi_drueben', 'karla', 'karla_drueben', 'ole', 'ole_drueben']
 for (const id of Object.keys(PLACES) as PlaceId[]) for (const world of ['hier', 'drueben']) {
   const p = PLACES[id]
   LAYERS.push(`${id}_${world}`, ...(p.open ? [] : [`${id}_vorn_${world}`]), ...p.lamps.flatMap((l, i) => (l.base ? [`${id}_laterne${i}_${world}`] : [])), ...p.reeds.map((_, i) => `${id}_schilf${i}_${world}`))

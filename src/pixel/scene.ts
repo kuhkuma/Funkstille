@@ -155,6 +155,8 @@ export const PIER_Y = 345
 export const FOLK = [
   { who: 'mama' as const, place: 'dorf' as PlaceId, x: 606, y: 676, h: 138 },
   { who: 'brodersen' as const, place: 'hafen' as PlaceId, x: 1236, y: 674, h: 138 },
+  { who: 'luehrs' as const, place: 'markt' as PlaceId, x: 352, y: 618, h: 138 },
+  { who: 'hinnerk' as const, place: 'schrott' as PlaceId, x: 1572, y: 246, h: 138 },
 ]
 /** Bedienhebel des Krans und Lage der Laufbrücke. */
 export const LEVER: P = [150, 676]
